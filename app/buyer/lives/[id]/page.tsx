@@ -1,6 +1,5 @@
 import { LiveFeedScreen, type LiveStoreInfo } from './_components/LiveFeedScreen'
 import { getActiveLiveOrder, getLiveById, getLiveProducts } from '@/lib/liveActions'
-import { getFollowingStatus, getStoreById } from '@/lib/buyerStoreActions'
 
 export default async function BuyerLiveDetailPage({
   params,
@@ -22,25 +21,10 @@ export default async function BuyerLiveDetailPage({
 
   const products = productsResult.ok ? productsResult.products : []
 
-  // Store header data. getStoreById is a listing scan (no by-id endpoint);
-  // lives in SELLER_PROFILE context have no store at all.
-  let store: LiveStoreInfo | null = null
-  let initialFollowing = false
-  if (live?.storeId) {
-    const [storeCard, following] = await Promise.all([
-      getStoreById(live.storeId),
-      getFollowingStatus(live.storeId),
-    ])
-    if (storeCard) {
-      store = {
-        id: storeCard.id,
-        name: storeCard.name,
-        logoUrl: storeCard.logoUrl,
-        followerCount: storeCard.followerCount,
-      }
-    }
-    initialFollowing = following
-  }
+  // Lives no longer carry a storeId (seller-first contract); the header is
+  // resolved from the seller profile in a follow-up change.
+  const store: LiveStoreInfo | null = null
+  const initialFollowing = false
 
   return (
     <LiveFeedScreen

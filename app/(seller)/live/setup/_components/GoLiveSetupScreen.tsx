@@ -39,7 +39,6 @@ function getPrimaryImage(product: ProductView): string | null {
 type HotDraftEntry = { id: string; draft: HotProductDraft }
 
 type Props = {
-  storeId: string | null
   products: ProductView[]
   /** Seller product categories, used by the stock picker. */
   categories: Category[]
@@ -47,7 +46,7 @@ type Props = {
   liveCategories: LiveCategory[]
 }
 
-export function GoLiveSetupScreen({ storeId, products, categories, liveCategories }: Props) {
+export function GoLiveSetupScreen({ products, categories, liveCategories }: Props) {
   const router = useRouter()
 
   const fileRef = useRef<HTMLInputElement>(null)
@@ -139,8 +138,6 @@ export function GoLiveSetupScreen({ storeId, products, categories, liveCategorie
     const result = await createLive({
       title:                  title.trim(),
       displayDurationSeconds: deploySeconds,
-      context:                storeId ? 'STORE' : 'SELLER_PROFILE',
-      storeId:                storeId ?? undefined,
       thumbnailUrl:           upload.url,
       categoryId,
     })
@@ -162,9 +159,6 @@ export function GoLiveSetupScreen({ storeId, products, categories, liveCategorie
           return addCatalogLiveProduct(result.live.id, {
             productId:      p.id,
             variantId:      variant.id,
-            nameSnapshot:   p.name,
-            priceSnapshot:  variant.effectivePrice,
-            currency:       p.currency,
             stockAllocated: variant.stock.availableQuantity,
             imageUrl:       getPrimaryImage(p),
           })

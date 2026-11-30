@@ -19,6 +19,8 @@ export type CartLineResponse = {
 export type StoreCartResponse = {
   storeId: string
   lines: CartLineResponse[]
+  /** Fee this store's checkout will charge (server config, never hardcode). */
+  serviceFee: number
 }
 
 export type CombinedCartResponse = {
@@ -35,7 +37,10 @@ export type StoreCheckoutResultResponse = {
   storeId: string
   succeeded: boolean
   orderId: string | null
+  /** Includes serviceFee — never add the fee again. Null on failure. */
   total: number | null
+  /** Buyer service fee charged on this order. Null on failure. */
+  serviceFee: number | null
   currency: string | null
   skippedLines: SkippedLineResponse[]
   failureReason: 'ALL_ITEMS_UNAVAILABLE' | 'RESERVATION_FAILED' | 'STORE_CHECKOUT_ERROR' | null

@@ -165,6 +165,8 @@ export type CartStoreGroupView = {
   storeName: string
   storeLogoUrl: string | null
   lines: CartLineView[]
+  /** Fee this store's checkout will charge; 0 when none applies. */
+  serviceFee: number
 }
 
 export type SellerAddressView = {

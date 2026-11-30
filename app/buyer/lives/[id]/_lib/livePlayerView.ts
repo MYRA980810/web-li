@@ -1,5 +1,6 @@
 import type { CartLineView, CartStoreGroupView } from '@/lib/types'
 import type { LiveOrderItem } from '@/lib/liveActions'
+import { cartTotals } from '@/lib/cartTotals'
 
 // Pure view helpers for the buyer live player screen.
 
@@ -29,29 +30,35 @@ export function stockRemaining(product: { stockAllocated: number; stockSold: num
 
 export type BagCartLine = CartLineView & { storeId: string; lineTotal: number }
 
-export type CartBagSummary = { lines: BagCartLine[]; total: number }
+export type CartBagSummary = {
+  lines: BagCartLine[]
+  /** Sum of the service fees of the stores that will be checked out. */
+  serviceFee: number
+  /** Estimated amount to pay, service fees included. */
+  total: number
+}
 
 /** Flattens the multi-store cart for the bag sheet. Live-exclusive lines stay
  * visible but are not payable from the regular cart, so they are excluded
- * from the total. */
+ * from the total (and don't trigger their store's service fee). */
 export function cartBagSummary(groups: CartStoreGroupView[]): CartBagSummary {
-  const lines: BagCartLine[] = []
-  let total = 0
-  for (const group of groups) {
-    for (const l of group.lines) {
-      const lineTotal = l.unitPrice * l.quantity
-      lines.push({ ...l, storeId: group.storeId, lineTotal })
-      if (l.blockedReason === null) total += lineTotal
-    }
-  }
-  return { lines, total }
+  const lines: BagCartLine[] = groups.flatMap((group) =>
+    group.lines.map((l) => ({ ...l, storeId: group.storeId, lineTotal: l.unitPrice * l.quantity })),
+  )
+  const { serviceFee, total } = cartTotals(groups)
+  return { lines, serviceFee, total }
 }
 
 export type LiveOrderSummary = { items: LiveOrderItem[]; count: number; total: number }
 
-export function liveOrderSummary(order: { items: LiveOrderItem[] } | null): LiveOrderSummary {
+/** The server `total` is authoritative (non-expired items + service fee).
+ * Only when it is missing do we estimate from non-expired item subtotals. */
+export function liveOrderSummary(order: { items: LiveOrderItem[]; total?: number } | null): LiveOrderSummary {
   if (!order) return { items: [], count: 0, total: 0 }
-  const total = order.items.reduce((sum, item) => sum + item.subtotal, 0)
+  const total =
+    typeof order.total === 'number'
+      ? order.total
+      : order.items.filter((item) => item.status !== 'EXPIRED').reduce((sum, item) => sum + item.subtotal, 0)
   return { items: order.items, count: order.items.length, total }
 }
 

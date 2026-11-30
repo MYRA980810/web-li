@@ -3,8 +3,9 @@ import { CloseIcon, EyeIcon } from '@/components/icons/LiveActionIcons'
 import { storeInitials } from '@/lib/visualFallbacks'
 
 export type LiveHeaderProps = {
-  storeName: string
-  logoUrl: string | null
+  /** Seller display name. */
+  name: string
+  avatarUrl: string | null
   /** e.g. "12.8 mil seguidores"; null hides the line. */
   subtitle: string | null
   follow: { following: boolean; pending: boolean; onToggle: () => void } | null
@@ -14,20 +15,20 @@ export type LiveHeaderProps = {
   viewersLabel: string
 }
 
-export function LiveHeader({ storeName, logoUrl, subtitle, follow, onClose, onAir, viewersLabel }: LiveHeaderProps) {
+export function LiveHeader({ name, avatarUrl, subtitle, follow, onClose, onAir, viewersLabel }: LiveHeaderProps) {
   return (
     <header className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
         <div className="live-player-glass-pill flex-1 min-w-0">
           <span className="live-player-avatar w-12 h-12 text-[16px]" aria-hidden="true">
-            {logoUrl ? (
-              <Image src={logoUrl} alt="" fill sizes="48px" className="object-cover" />
+            {avatarUrl ? (
+              <Image src={avatarUrl} alt="" fill sizes="48px" className="object-cover" />
             ) : (
-              storeInitials(storeName)
+              storeInitials(name)
             )}
           </span>
           <div className="flex-1 min-w-0">
-            <p className="font-display font-extrabold text-[17px] leading-tight text-white truncate">{storeName}</p>
+            <p className="font-display font-extrabold text-[17px] leading-tight text-white truncate">{name}</p>
             {subtitle && <p className="text-[13px] text-white/70 truncate">{subtitle}</p>}
           </div>
           {follow && (

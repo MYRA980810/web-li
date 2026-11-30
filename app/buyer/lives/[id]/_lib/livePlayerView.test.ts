@@ -110,7 +110,7 @@ describe('cartBagSummary', () => {
 
 describe('liveOrderSummary', () => {
   it('returns an empty summary when there is no active order', () => {
-    expect(liveOrderSummary(null)).toEqual({ items: [], count: 0, total: 0 })
+    expect(liveOrderSummary(null)).toEqual({ items: [], count: 0, total: 0, breakdown: [] })
   })
 
   it('uses the server total instead of summing items', () => {
@@ -143,6 +143,33 @@ describe('liveOrderSummary', () => {
     })
     expect(summary.count).toBe(2)
     expect(summary.total).toBe(130)
+  })
+
+  it('exposes the server products/shipping/service breakdown above the total', () => {
+    const summary = liveOrderSummary({
+      productsSubtotal: 100,
+      shippingTotal: 50,
+      serviceFee: 0,
+      total: 150,
+      items: [
+        { id: 'i1', productId: null, productName: 'Hot', unitPrice: 50, currency: 'MXN', quantity: 2, subtotal: 100, status: 'RESERVED', imageUrl: null },
+      ],
+    })
+    expect(summary.total).toBe(150)
+    expect(summary.breakdown).toEqual([
+      { key: 'products', label: 'Productos', amount: 100 },
+      { key: 'shipping', label: 'Envío', amount: 50 },
+    ])
+  })
+
+  it('shows no breakdown when the order lacks productsSubtotal', () => {
+    const summary = liveOrderSummary({
+      total: 450,
+      items: [
+        { id: 'i1', productId: null, productName: 'Hot', unitPrice: 50, currency: 'MXN', quantity: 2, subtotal: 100, status: 'RESERVED', imageUrl: null },
+      ],
+    })
+    expect(summary.breakdown).toEqual([])
   })
 })
 

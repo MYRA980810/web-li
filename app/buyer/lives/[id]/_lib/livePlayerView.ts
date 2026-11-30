@@ -1,6 +1,7 @@
 import type { CartLineView, CartStoreGroupView } from '@/lib/types'
 import type { LiveOrderItem } from '@/lib/liveActions'
 import { cartTotals } from '@/lib/cartTotals'
+import { orderBreakdownRows, type BreakdownRow, type OrderAmounts } from '@/lib/orderBreakdown'
 
 // Pure view helpers for the buyer live player screen.
 
@@ -49,17 +50,29 @@ export function cartBagSummary(groups: CartStoreGroupView[]): CartBagSummary {
   return { lines, serviceFee, total }
 }
 
-export type LiveOrderSummary = { items: LiveOrderItem[]; count: number; total: number }
+export type LiveOrderSummary = {
+  items: LiveOrderItem[]
+  count: number
+  total: number
+  /** Server products/shipping/service rows shown above the total; empty when
+   * the order lacks `productsSubtotal`. Never includes the total row. */
+  breakdown: BreakdownRow[]
+}
 
-/** The server `total` is authoritative (non-expired items + service fee).
- * Only when it is missing do we estimate from non-expired item subtotals. */
-export function liveOrderSummary(order: { items: LiveOrderItem[]; total?: number } | null): LiveOrderSummary {
-  if (!order) return { items: [], count: 0, total: 0 }
+/** The server `total` is authoritative (productsSubtotal + shippingTotal +
+ * serviceFee). Only when it is missing do we estimate from non-expired item
+ * subtotals. */
+export function liveOrderSummary(order: ({ items: LiveOrderItem[] } & OrderAmounts) | null): LiveOrderSummary {
+  if (!order) return { items: [], count: 0, total: 0, breakdown: [] }
   const total =
     typeof order.total === 'number'
       ? order.total
       : order.items.filter((item) => item.status !== 'EXPIRED').reduce((sum, item) => sum + item.subtotal, 0)
-  return { items: order.items, count: order.items.length, total }
+  const breakdown =
+    typeof order.productsSubtotal === 'number'
+      ? orderBreakdownRows({ ...order, total }).filter((row) => row.key !== 'total')
+      : []
+  return { items: order.items, count: order.items.length, total, breakdown }
 }
 
 /** Newest `max` entries, preserving chronological order. */

@@ -4,71 +4,33 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Ambient } from '@/components/Ambient'
 import { SellerBottomNav } from '@/components/SellerBottomNav'
-import { SHIPMENTS, SHIPMENT_STATUS_META, type Shipment, type ShipmentChannel, type ShipmentStatus } from './mockEnvios'
-import { OrderDetailOverlay } from './OrderDetailOverlay'
+import type { SalesChannel } from '@/lib/liveActions'
+import type { OrderListFilters, OrderStatus } from '@/lib/orderList'
+import { ORDER_STATUS_META, type SellerOrderView } from '@/lib/sellerOrderView'
+import { OrderListStatus } from '../../_components/OrderListStatus'
+import { SellerOrderDetailOverlay } from '../../_components/SellerOrderDetailOverlay'
+import { useSellerOrderList } from '../../_components/useSellerOrderList'
 
-type FilterTab = 'todos' | 'alertas' | 'pendientes' | 'en-camino' | 'entregados'
+type FilterTab = 'todos' | 'pendientes' | 'en-camino' | 'entregados'
 
-const FILTER_TABS: { id: FilterTab; label: string }[] = [
-  { id: 'todos', label: 'Todos' },
-  { id: 'alertas', label: 'Alertas' },
-  { id: 'pendientes', label: 'Pendientes' },
-  { id: 'en-camino', label: 'En Camino' },
-  { id: 'entregados', label: 'Entregados' },
+// Shipping states per the handoff: PAID (to ship) and SHIPPED; DELIVERED is history.
+const FILTER_TABS: { id: FilterTab; label: string; status: OrderStatus[] }[] = [
+  { id: 'todos', label: 'Todos', status: ['PAID', 'SHIPPED'] },
+  { id: 'pendientes', label: 'Pendientes', status: ['PAID'] },
+  { id: 'en-camino', label: 'En Camino', status: ['SHIPPED'] },
+  { id: 'entregados', label: 'Entregados', status: ['DELIVERED'] },
 ]
 
-function matchesFilter(status: ShipmentStatus, filter: FilterTab): boolean {
-  if (filter === 'todos') return true
-  if (filter === 'alertas') return status === 'alerta'
-  if (filter === 'pendientes') return status === 'preparado'
-  if (filter === 'en-camino') return status === 'en-camino'
-  return status === 'entregado'
-}
-
-const BoxIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-    <path d="M2 5l6-3 6 3-6 3-6-3z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
-    <path d="M2 5v6l6 3 6-3V5" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
-    <path d="M8 8v6" stroke="currentColor" strokeWidth="1.3" />
-  </svg>
-)
-
-function AlertCard({ shipment, onOpen }: { shipment: Shipment; onOpen: () => void }) {
-  const meta = SHIPMENT_STATUS_META[shipment.status]
+function ShipmentRow({ shipment, onOpen }: { shipment: SellerOrderView; onOpen: () => void }) {
+  const meta = ORDER_STATUS_META[shipment.status]
 
   return (
-    <div className="shipment-alert-card">
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex flex-col gap-0.5">
-          <span className="text-[9px] font-bold tracking-[0.14em] text-(--ink-3) uppercase">Comprador</span>
-          <span className="text-[15px] font-bold text-(--ink-0)">{shipment.customer}</span>
-        </div>
-        <span className={`account-status-pill ${meta.pillClass} shrink-0`}>⚠ {meta.label}</span>
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <span className="flex items-center gap-2 text-[12px] text-(--ink-2)">
-          <BoxIcon />
-          {shipment.product}
-        </span>
-        <span className="text-[11px] text-(--ink-3)">{shipment.orderCode}</span>
-      </div>
-      <button type="button" className="shipment-alert-resolve" onClick={onOpen}>
-        Resolver →
-      </button>
-    </div>
-  )
-}
-
-function ShipmentRow({ shipment, onOpen }: { shipment: Shipment; onOpen: () => void }) {
-  const meta = SHIPMENT_STATUS_META[shipment.status]
-
-  return (
-    <button type="button" className={`live-order-row status-${shipment.status}`} onClick={onOpen}>
+    <button type="button" className={`live-order-row status-${meta.rowClass}`} onClick={onOpen}>
       <div className="flex flex-col gap-1 flex-1 min-w-0">
-        <span className="text-[13px] font-bold text-(--ink-0) truncate">
-          {shipment.customer} <span className="font-normal text-(--ink-3)">· {shipment.product}</span>
+        <span className="text-[13px] font-bold text-(--ink-0) truncate">{shipment.productLabel}</span>
+        <span className="text-[11px] text-(--ink-3)">
+          {shipment.orderCode} · {shipment.dateLabel}
         </span>
-        <span className="text-[11px] text-(--ink-3)">{shipment.orderCode}</span>
       </div>
       <span className={`account-status-pill ${meta.pillClass} shrink-0`}>{meta.label}</span>
     </button>
@@ -76,30 +38,15 @@ function ShipmentRow({ shipment, onOpen }: { shipment: Shipment; onOpen: () => v
 }
 
 function EnviosContent() {
-  const [channel, setChannel] = useState<ShipmentChannel>('lives')
+  const [channel, setChannel] = useState<SalesChannel>('LIVE')
   const [filter, setFilter] = useState<FilterTab>('todos')
-  const [selectedShipment, setSelectedShipment] = useState<Shipment | null>(null)
+  const [selectedShipment, setSelectedShipment] = useState<SellerOrderView | null>(null)
 
-  const channelShipments = useMemo(() => SHIPMENTS.filter((s) => s.channel === channel), [channel])
-
-  const counts = useMemo(
-    () => ({
-      todos: channelShipments.length,
-      alertas: channelShipments.filter((s) => s.status === 'alerta').length,
-      pendientes: channelShipments.filter((s) => s.status === 'preparado').length,
-      'en-camino': channelShipments.filter((s) => s.status === 'en-camino').length,
-      entregados: channelShipments.filter((s) => s.status === 'entregado').length,
-    }),
-    [channelShipments]
+  const filters = useMemo<OrderListFilters>(
+    () => ({ channel, status: FILTER_TABS.find((tab) => tab.id === filter)?.status }),
+    [channel, filter]
   )
-
-  const filtered = useMemo(
-    () => channelShipments.filter((s) => matchesFilter(s.status, filter)),
-    [channelShipments, filter]
-  )
-
-  const attention = filtered.filter((s) => s.status === 'alerta')
-  const active = filtered.filter((s) => s.status !== 'alerta')
+  const list = useSellerOrderList(filters)
   const activeLabel = filter === 'entregados' ? 'Historial de Entregas' : 'Envíos Activos'
 
   return (
@@ -107,15 +54,15 @@ function EnviosContent() {
       <div className="channel-toggle">
         <button
           type="button"
-          className={`channel-toggle-btn${channel === 'lives' ? ' active' : ''}`}
-          onClick={() => setChannel('lives')}
+          className={`channel-toggle-btn${channel === 'LIVE' ? ' active' : ''}`}
+          onClick={() => setChannel('LIVE')}
         >
           Lives
         </button>
         <button
           type="button"
-          className={`channel-toggle-btn${channel === 'tienda' ? ' active' : ''}`}
-          onClick={() => setChannel('tienda')}
+          className={`channel-toggle-btn${channel === 'STORE' ? ' active' : ''}`}
+          onClick={() => setChannel('STORE')}
         >
           Tienda
         </button>
@@ -129,47 +76,28 @@ function EnviosContent() {
             className={`stock-filter-chip${filter === tab.id ? ' selected' : ''}`}
             onClick={() => setFilter(tab.id)}
           >
-            {tab.label} <span className="opacity-60">({counts[tab.id]})</span>
+            {tab.label}
           </button>
         ))}
       </div>
 
-      {attention.length > 0 && (
-        <div className="flex flex-col gap-3">
-          <span className="text-[10px] font-bold tracking-[0.16em] text-[#fbbf24] uppercase px-0.5">
-            Requieren Atención
-          </span>
-          <div className="flex flex-col gap-3">
-            {attention.map((shipment) => (
-              <AlertCard key={shipment.id} shipment={shipment} onOpen={() => setSelectedShipment(shipment)} />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {active.length > 0 && (
+      {list.orders.length > 0 && (
         <div className="flex flex-col gap-3">
           <span className="text-[10px] font-bold tracking-[0.16em] text-(--ink-3) uppercase px-0.5">
             {activeLabel}
           </span>
           <div className="flex flex-col gap-3">
-            {active.map((shipment) => (
+            {list.orders.map((shipment) => (
               <ShipmentRow key={shipment.id} shipment={shipment} onOpen={() => setSelectedShipment(shipment)} />
             ))}
           </div>
         </div>
       )}
 
-      {filtered.length === 0 && (
-        <p className="text-[13px] text-(--ink-3) text-center py-8">Sin envíos en esta categoría</p>
-      )}
-
-      <button type="button" className="seller-ghost-sm w-full justify-center disabled:opacity-60 disabled:cursor-not-allowed" disabled>
-        Ver Historial Completo
-      </button>
+      <OrderListStatus list={list} visibleCount={list.orders.length} emptyLabel="Sin envíos en esta categoría" />
 
       {selectedShipment && (
-        <OrderDetailOverlay shipment={selectedShipment} onClose={() => setSelectedShipment(null)} />
+        <SellerOrderDetailOverlay order={selectedShipment} onClose={() => setSelectedShipment(null)} />
       )}
     </div>
   )

@@ -1,6 +1,8 @@
 import { LiveFeedScreen } from './_components/LiveFeedScreen'
 import { getActiveLiveOrder, getLiveById, getLiveProducts } from '@/lib/liveActions'
-import { getFollowingStatus, getSellerProfile, getStoreBySlug, type StoreCardResponse } from '@/lib/buyerStoreActions'
+import { getSellerProfile, getStoreBySlug } from '@/lib/buyerStoreActions'
+import { getSellerFollowerCount, getSellerFollowingStatus } from '@/lib/sellerFollowActions'
+import { getSessionPayload } from '@/lib/session'
 import { resolveLiveHeader } from './_lib/liveHeader'
 
 export default async function BuyerLiveDetailPage({
@@ -23,25 +25,32 @@ export default async function BuyerLiveDetailPage({
 
   const products = productsResult.ok ? productsResult.products : []
 
-  // Header: lives carry only sellerId. The public seller profile gives name,
-  // avatar and (when open) the store slug; Follow lives at store level, so the
-  // store card is needed for its id. Any failure degrades to no Follow — never
-  // to a broken player.
-  const profile = live ? await getSellerProfile(live.sellerId) : null
-  let storeCard: StoreCardResponse | null = null
-  let initialFollowing = false
-  if (profile?.store) {
-    storeCard = await getStoreBySlug(profile.store.slug)
-    if (storeCard) initialFollowing = await getFollowingStatus(storeCard.id)
-  }
-  const { seller, store } = resolveLiveHeader(profile, storeCard)
+  // Header: lives carry only sellerId. The public seller profile gives name and
+  // avatar; Follow targets the seller account. The store card is only fetched
+  // as an avatar fallback. Any failure degrades to no Follow — never to a
+  // broken player.
+  const [profile, followerCountResult, initialFollowing, session] = live
+    ? await Promise.all([
+        getSellerProfile(live.sellerId),
+        getSellerFollowerCount(live.sellerId),
+        getSellerFollowingStatus(live.sellerId),
+        getSessionPayload(),
+      ])
+    : [null, null, false, null]
+  const storeCard = profile?.store && !profile.avatarUrl ? await getStoreBySlug(profile.store.slug) : null
+  const { seller, follow } = resolveLiveHeader({
+    profile,
+    storeLogoUrl: storeCard?.logoUrl ?? null,
+    followerCount: followerCountResult?.ok ? followerCountResult.count : null,
+    viewerId: session?.sub ?? null,
+  })
 
   return (
     <LiveFeedScreen
       live={live}
       products={products}
       seller={seller}
-      store={store}
+      follow={follow}
       initialFollowing={initialFollowing}
       initialOrder={initialOrder}
     />

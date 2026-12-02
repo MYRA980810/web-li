@@ -1,9 +1,9 @@
 'use client'
 
 import { useCallback, useRef, useState } from 'react'
-import { followStore, unfollowStore } from '@/lib/buyerStoreActions'
+import { followSeller, unfollowSeller } from '@/lib/sellerFollowActions'
 
-export type StoreFollowState = {
+export type SellerFollowState = {
   following: boolean
   followerCount: number
   pending: boolean
@@ -11,8 +11,9 @@ export type StoreFollowState = {
   toggleFollow: () => void
 }
 
-/** Optimistic follow/unfollow for the live's store; reverts on failure. */
-export function useStoreFollow(storeId: string, initialFollowing: boolean, initialCount: number): StoreFollowState {
+/** Optimistic follow/unfollow of the live's seller account; reverts on any
+ * failure (including 422 CANNOT_FOLLOW_SELF), keeping the server message. */
+export function useSellerFollow(sellerId: string, initialFollowing: boolean, initialCount: number): SellerFollowState {
   const [following, setFollowing] = useState(initialFollowing)
   const [followerCount, setFollowerCount] = useState(initialCount)
   const [pending, setPending] = useState(false)
@@ -34,7 +35,7 @@ export function useStoreFollow(storeId: string, initialFollowing: boolean, initi
       setError(message)
     }
 
-    void (next ? followStore(storeId) : unfollowStore(storeId))
+    void (next ? followSeller(sellerId) : unfollowSeller(sellerId))
       .then((result) => {
         if (!result.ok) revert(result.error)
       })
@@ -43,7 +44,7 @@ export function useStoreFollow(storeId: string, initialFollowing: boolean, initi
         pendingRef.current = false
         setPending(false)
       })
-  }, [following, storeId])
+  }, [following, sellerId])
 
   return { following, followerCount, pending, error, toggleFollow }
 }

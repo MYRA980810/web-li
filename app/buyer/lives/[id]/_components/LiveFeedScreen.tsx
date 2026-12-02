@@ -14,7 +14,7 @@ import {
 import { useCart } from '@/app/buyer/_providers/CartProvider'
 import { formatMxn } from '@/lib/format'
 import { useIvsLivePlayer } from '../_hooks/useIvsLivePlayer'
-import { useStoreFollow } from '../_hooks/useStoreFollow'
+import { useSellerFollow } from '../_hooks/useSellerFollow'
 import {
   cartBagSummary,
   formatFollowerCount,
@@ -23,7 +23,7 @@ import {
   stockRemaining,
 } from '../_lib/livePlayerView'
 import { MOCK_LIVE_LIKE_COUNT } from '../_lib/liveMocks'
-import type { LiveSellerInfo, LiveStoreInfo } from '../_lib/liveHeader'
+import type { LiveFollowInfo, LiveSellerInfo } from '../_lib/liveHeader'
 import { LiveHeader } from './LiveHeader'
 import { LiveActionRail } from './LiveActionRail'
 import { LiveAudioControl } from './LiveAudioControl'
@@ -54,9 +54,8 @@ export type LiveFeedScreenProps = {
   products: LiveProductApiResponse[]
   /** Seller shown in the header (from the public seller profile). */
   seller: LiveSellerInfo
-  /** Store behind Follow; null for store-less sellers or lookup failure. */
-  store: LiveStoreInfo | null
-  initialFollowing: boolean
+  /** Seller account behind Follow; null hides it (lookup failure, unknown status or own live). */
+  follow: LiveFollowInfo | null
   initialOrder: LiveOrderResponse | null
 }
 
@@ -83,21 +82,20 @@ export function LiveFeedScreen({ live, ...rest }: LiveFeedScreenProps) {
 }
 
 type FollowSlotProps = {
-  store: LiveStoreInfo
-  initialFollowing: boolean
-  children: (follow: ReturnType<typeof useStoreFollow>) => React.ReactNode
+  follow: LiveFollowInfo
+  children: (follow: ReturnType<typeof useSellerFollow>) => React.ReactNode
 }
 
 /** Hooks can't be conditional, so the follow state lives in a child that
- * only mounts when the live actually has a store. */
-function FollowSlot({ store, initialFollowing, children }: FollowSlotProps) {
-  const follow = useStoreFollow(store.id, initialFollowing, store.followerCount)
+ * only mounts when Follow is available. */
+function FollowSlot({ follow: target, children }: FollowSlotProps) {
+  const follow = useSellerFollow(target.sellerId, target.following, target.followerCount)
   return <>{children(follow)}</>
 }
 
 type LiveFeedContentProps = Omit<LiveFeedScreenProps, 'live'> & { live: LiveResponse }
 
-function LiveFeedContent({ live, products, seller, store, initialFollowing, initialOrder }: LiveFeedContentProps) {
+function LiveFeedContent({ live, products, seller, follow: followTarget, initialOrder }: LiveFeedContentProps) {
   const router = useRouter()
   const isLive = live.status === 'LIVE' && !!live.ivsPlaybackUrl
   const {
@@ -229,7 +227,7 @@ function LiveFeedContent({ live, products, seller, store, initialFollowing, init
   const viewersLabel = formatPlainCount(viewerCount ?? heartbeatViewers)
   const onClose = () => router.push('/buyer/lives')
 
-  const header = (follow: ReturnType<typeof useStoreFollow> | null) => (
+  const header = (follow: ReturnType<typeof useSellerFollow> | null) => (
     <LiveHeader
       name={seller.name}
       avatarUrl={seller.avatarUrl}
@@ -262,8 +260,8 @@ function LiveFeedContent({ live, products, seller, store, initialFollowing, init
       <div className="live-feed-overlay" />
 
       <div className="relative z-10 mx-auto flex h-full max-w-[480px] flex-col gap-3 px-4 pt-[max(env(safe-area-inset-top),16px)] pb-[max(env(safe-area-inset-bottom),16px)]">
-        {store ? (
-          <FollowSlot store={store} initialFollowing={initialFollowing}>
+        {followTarget ? (
+          <FollowSlot follow={followTarget}>
             {(follow) => header(follow)}
           </FollowSlot>
         ) : (

@@ -1,14 +1,17 @@
-import { getMyStore, getFollowerCount } from '@/lib/storeActions'
+import { getMyStore } from '@/lib/storeActions'
+import { getSellerFollowerCount } from '@/lib/sellerFollowActions'
+import { getSessionPayload } from '@/lib/session'
 import { getLivesBySeller } from '@/lib/liveActions'
 import { LiveHubScreen } from './_components/LiveHubScreen'
 
 export default async function LiveHubPage() {
-  const store = await getMyStore()
+  // Followers belong to the seller account (JWT sub), with or without a store.
+  const [store, session] = await Promise.all([getMyStore(), getSessionPayload()])
 
   const [scheduledResult, endedResult, followerResult] = await Promise.all([
     getLivesBySeller('SCHEDULED'),
     getLivesBySeller('ENDED'),
-    store ? getFollowerCount(store.id) : Promise.resolve<{ ok: false; error: string }>({ ok: false, error: 'no-store' }),
+    session ? getSellerFollowerCount(session.sub) : Promise.resolve<{ ok: false; error: string }>({ ok: false, error: 'no-session' }),
   ])
 
   const scheduledLives = scheduledResult.ok ? scheduledResult.lives : []

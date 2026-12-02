@@ -3,6 +3,7 @@
 // not part of the view.
 
 import type { SalesChannel } from './liveActions'
+import type { OrderListResult } from './orderActions'
 import type { OrderListItem, OrderStatus } from './orderList'
 
 export type SellerOrderView = {
@@ -103,4 +104,33 @@ export function periodStart(period: SalesPeriod, now: Date): string | undefined 
 export function appendOrderPage(existing: SellerOrderView[], incoming: SellerOrderView[]): SellerOrderView[] {
   const seen = new Set(existing.map((o) => o.id))
   return [...existing, ...incoming.filter((o) => !seen.has(o.id))]
+}
+
+export const ORDER_LIST_NETWORK_ERROR = 'No se pudo conectar con el servidor'
+export const ORDER_LIST_MALFORMED_ERROR = 'No se pudieron cargar los pedidos'
+
+export type SellerOrderPageOutcome =
+  | { ok: true; orders: SellerOrderView[]; nextPage: number; hasMore: boolean }
+  | { ok: false; error: string }
+
+/** Settles one order list request into a view outcome. Never rejects: a failed
+ * request or a malformed response body becomes a user-facing error. */
+export async function settleSellerOrderPage(request: Promise<OrderListResult>, now: Date): Promise<SellerOrderPageOutcome> {
+  let res: OrderListResult
+  try {
+    res = await request
+  } catch {
+    return { ok: false, error: ORDER_LIST_NETWORK_ERROR }
+  }
+  if (!res.ok) return { ok: false, error: res.error }
+  try {
+    return {
+      ok: true,
+      orders: res.page.content.map((o) => toSellerOrderView(o, now)),
+      nextPage: res.page.number + 1,
+      hasMore: !res.page.last,
+    }
+  } catch {
+    return { ok: false, error: ORDER_LIST_MALFORMED_ERROR }
+  }
 }

@@ -1,9 +1,14 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { getSellerOrders, type OrderListResult } from '@/lib/orderActions'
+import { getSellerOrders } from '@/lib/orderActions'
 import type { OrderListFilters } from '@/lib/orderList'
-import { appendOrderPage, toSellerOrderView, type SellerOrderView } from '@/lib/sellerOrderView'
+import {
+  appendOrderPage,
+  settleSellerOrderPage,
+  type SellerOrderPageOutcome,
+  type SellerOrderView,
+} from '@/lib/sellerOrderView'
 
 type ListState = {
   filters: OrderListFilters
@@ -15,10 +20,9 @@ type ListState = {
   loadingMore: boolean
 }
 
-const NETWORK_ERROR: OrderListResult = { ok: false, error: 'No se pudo conectar con el servidor', code: null }
-
-function fetchPage(filters: OrderListFilters, page: number): Promise<OrderListResult> {
-  return getSellerOrders({ ...filters, page }).catch(() => NETWORK_ERROR)
+/** Never rejects: request failures and malformed bodies resolve to an error outcome. */
+function fetchPage(filters: OrderListFilters, page: number): Promise<SellerOrderPageOutcome> {
+  return settleSellerOrderPage(getSellerOrders({ ...filters, page }), new Date())
 }
 
 /** Paged seller orders. `filters` must be referentially stable: a new object
@@ -34,7 +38,7 @@ export function useSellerOrderList(filters: OrderListFilters) {
       const base = { filters, attempt, loadingMore: false }
       setState(
         res.ok
-          ? { ...base, orders: res.page.content.map((o) => toSellerOrderView(o, new Date())), nextPage: res.page.number + 1, hasMore: !res.page.last, error: null }
+          ? { ...base, orders: res.orders, nextPage: res.nextPage, hasMore: res.hasMore, error: null }
           : { ...base, orders: [], nextPage: 0, hasMore: false, error: res.error },
       )
     })
@@ -52,8 +56,7 @@ export function useSellerOrderList(filters: OrderListFilters) {
       setState((s) => {
         if (!s || s.filters !== filters || s.attempt !== attempt) return s
         if (!res.ok) return { ...s, loadingMore: false, error: res.error }
-        const incoming = res.page.content.map((o) => toSellerOrderView(o, new Date()))
-        return { ...s, loadingMore: false, orders: appendOrderPage(s.orders, incoming), nextPage: res.page.number + 1, hasMore: !res.page.last }
+        return { ...s, loadingMore: false, orders: appendOrderPage(s.orders, res.orders), nextPage: res.nextPage, hasMore: res.hasMore }
       })
     })
   }

@@ -4,9 +4,10 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Ambient } from '@/components/Ambient'
 import { SellerBottomNav } from '@/components/SellerBottomNav'
+import { formatMxnWhole } from '@/lib/format'
 import type { OrderListFilters } from '@/lib/orderList'
 import { ORDER_STATUS_META, periodStart, type SellerOrderView } from '@/lib/sellerOrderView'
-import { PERIOD_LABELS, formatMxn, type StoreReportPeriod } from './mockTienda'
+import { PERIOD_LABELS, type StoreReportPeriod } from './mockTienda'
 import { OrderListStatus } from '../../_components/OrderListStatus'
 import { OrderThumb } from '../../_components/OrderThumb'
 import { SellerOrderDetailOverlay } from '../../_components/SellerOrderDetailOverlay'
@@ -43,7 +44,7 @@ function SaleRow({ sale, onOpen }: { sale: SellerOrderView; onOpen: () => void }
         <div className="flex items-start justify-between gap-2">
           <span className="text-[13px] font-bold text-(--ink-0) truncate">{sale.productLabel}</span>
           <span className="text-[13px] font-bold text-(--ink-0) shrink-0">
-            {formatMxn(sale.amount)} <span className="text-[10px] font-semibold text-(--ink-3)">MXN</span>
+            {formatMxnWhole(sale.amount)} <span className="text-[10px] font-semibold text-(--ink-3)">MXN</span>
           </span>
         </div>
         <div className="flex items-center justify-between gap-2">

@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { formatMxnWhole } from '@/lib/format'
 import { ORDER_STATUS_META, buildOrderTimeline, type SellerOrderView } from '@/lib/sellerOrderView'
-import { formatMxn } from '../tienda/_components/mockTienda'
 import { OrderThumb } from './OrderThumb'
 
 type Props = {
@@ -100,7 +100,7 @@ export function SellerOrderDetailOverlay({ order, onClose }: Props) {
             <span className="account-bank-name truncate">{order.productLabel}</span>
             <span className="account-bank-mask">{order.orderCode}</span>
           </div>
-          <span className="account-payment-amount ml-auto shrink-0">{formatMxn(order.amount)}</span>
+          <span className="account-payment-amount ml-auto shrink-0">{formatMxnWhole(order.amount)}</span>
         </div>
 
         {order.shippingAddress && (

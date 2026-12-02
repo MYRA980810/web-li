@@ -150,10 +150,6 @@ export const STORE_SALES: StoreSale[] = [
   },
 ]
 
-export function formatMxn(amount: number): string {
-  return `$${amount.toLocaleString('es-MX', { maximumFractionDigits: 0 })}`
-}
-
 export type StoreReportPeriod = 'recientes' | StoreSalePeriod
 
 export const PERIOD_LABELS: Record<StoreReportPeriod, string> = {

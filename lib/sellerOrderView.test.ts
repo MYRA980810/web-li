@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { OrderListItem } from './orderList'
-import { appendOrderPage, buildOrderTimeline, periodStart, toSellerOrderView } from './sellerOrderView'
+import type { OrderListResult } from './orderActions'
+import {
+  ORDER_LIST_NETWORK_ERROR,
+  ORDER_LIST_MALFORMED_ERROR,
+  appendOrderPage,
+  buildOrderTimeline,
+  periodStart,
+  settleSellerOrderPage,
+  toSellerOrderView,
+} from './sellerOrderView'
 
 const NOW = new Date(2026, 10, 29, 18, 0)
 
@@ -96,5 +105,47 @@ describe('appendOrderPage', () => {
     const a = toSellerOrderView(order({ id: 'a' }), NOW)
     const b = toSellerOrderView(order({ id: 'b' }), NOW)
     expect(appendOrderPage([a], [a, b]).map((o) => o.id)).toEqual(['a', 'b'])
+  })
+})
+
+describe('settleSellerOrderPage', () => {
+  const page = (content: OrderListItem[], number = 0, last = true) => ({
+    content,
+    totalElements: content.length,
+    totalPages: 1,
+    number,
+    size: 20,
+    first: number === 0,
+    last,
+    empty: content.length === 0,
+  })
+
+  it('maps a successful page into views with paging info', async () => {
+    const res: OrderListResult = { ok: true, page: page([order()], 2, false) }
+    const outcome = await settleSellerOrderPage(Promise.resolve(res), NOW)
+    expect(outcome).toMatchObject({ ok: true, nextPage: 3, hasMore: true })
+    expect(outcome.ok && outcome.orders.map((o) => o.orderCode)).toEqual(['#ABCDEF12'])
+  })
+
+  it('passes a backend error through', async () => {
+    const res: OrderListResult = { ok: false, error: 'Sin permiso', code: 'FORBIDDEN' }
+    expect(await settleSellerOrderPage(Promise.resolve(res), NOW)).toEqual({ ok: false, error: 'Sin permiso' })
+  })
+
+  it('turns a rejected request into a network error instead of rejecting', async () => {
+    const outcome = await settleSellerOrderPage(Promise.reject(new Error('boom')), NOW)
+    expect(outcome).toEqual({ ok: false, error: ORDER_LIST_NETWORK_ERROR })
+  })
+
+  it('turns a malformed 200 body into an error instead of throwing', async () => {
+    const malformed = { ok: true, page: null } as unknown as OrderListResult
+    const outcome = await settleSellerOrderPage(Promise.resolve(malformed), NOW)
+    expect(outcome).toEqual({ ok: false, error: ORDER_LIST_MALFORMED_ERROR })
+  })
+
+  it('turns a malformed order item into an error instead of throwing', async () => {
+    const malformed = { ok: true, page: page([{ id: 'x' } as unknown as OrderListItem]) } as OrderListResult
+    const outcome = await settleSellerOrderPage(Promise.resolve(malformed), NOW)
+    expect(outcome).toEqual({ ok: false, error: ORDER_LIST_MALFORMED_ERROR })
   })
 })

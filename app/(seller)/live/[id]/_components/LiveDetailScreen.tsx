@@ -7,6 +7,7 @@ import type { LiveResponse } from '@/lib/liveActions'
 const STATUS_CHIP_LABEL: Record<LiveResponse['status'], string> = {
   SCHEDULED: 'Programado',
   LIVE: 'En Vivo',
+  RECONNECTING: 'Reconectando',
   ENDED: 'Finalizado',
   CANCELLED: 'Cancelado',
 }
@@ -14,6 +15,7 @@ const STATUS_CHIP_LABEL: Record<LiveResponse['status'], string> = {
 const STATUS_OVERLAY_LABEL: Record<LiveResponse['status'], string> = {
   SCHEDULED: 'Próximamente',
   LIVE: 'En Vivo',
+  RECONNECTING: 'Reconectando',
   ENDED: 'Finalizado',
   CANCELLED: 'Cancelado',
 }
@@ -21,6 +23,7 @@ const STATUS_OVERLAY_LABEL: Record<LiveResponse['status'], string> = {
 const STATUS_CLASS: Record<LiveResponse['status'], string> = {
   SCHEDULED: 'scheduled',
   LIVE: 'live',
+  RECONNECTING: 'live',
   ENDED: 'ended',
   CANCELLED: 'cancelled',
 }

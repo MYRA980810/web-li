@@ -51,8 +51,8 @@ describe('stockRemaining', () => {
   })
 })
 
-function group(storeId: string, lines: CartStoreGroupView['lines']): CartStoreGroupView {
-  return { storeId, storeName: storeId, storeLogoUrl: null, lines }
+function group(storeId: string, lines: CartStoreGroupView['lines'], serviceFee = 0): CartStoreGroupView {
+  return { storeId, storeName: storeId, storeLogoUrl: null, lines, serviceFee }
 }
 
 function line(overrides: Partial<CartStoreGroupView['lines'][number]>): CartStoreGroupView['lines'][number] {

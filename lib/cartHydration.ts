@@ -32,7 +32,13 @@ export async function hydrateCartGroups(
       blockedReason: l.blockedReason,
     }))
 
-    groups.push({ storeId: storeGroup.storeId, storeName: info.name, storeLogoUrl: info.logoUrl, lines })
+    groups.push({
+      storeId: storeGroup.storeId,
+      storeName: info.name,
+      storeLogoUrl: info.logoUrl,
+      lines,
+      serviceFee: storeGroup.serviceFee ?? 0,
+    })
   }
 
   return groups

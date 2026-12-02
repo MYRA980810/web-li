@@ -28,7 +28,9 @@ export type StoreCardResponse = {
 }
 
 export type StoreReviewResponse = {
-  storeId: string
+  sellerId: string
+  /** Informational only; null for orders of a store-less seller. */
+  storeId: string | null
   buyerDisplayName: string | null
   descriptionAccuracyRating: number
   packagingConditionRating: number

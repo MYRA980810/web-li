@@ -11,10 +11,8 @@ import { CHAT_NETWORK_ERROR } from './liveChat/chatErrors'
 export type LiveResponse = {
   id: string
   sellerId: string
-  storeId: string | null
-  liveContext: string
   title: string
-  status: 'SCHEDULED' | 'LIVE' | 'ENDED' | 'CANCELLED'
+  status: 'SCHEDULED' | 'LIVE' | 'RECONNECTING' | 'ENDED' | 'CANCELLED'
   agoraChannelId: string | null
   thumbnailUrl: string | null
   scheduledAt: string | null
@@ -53,8 +51,6 @@ export async function createLive(input: CreateLiveInput): Promise<CreateLiveResu
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        context:                parsed.data.context,
-        storeId:                parsed.data.storeId ?? null,
         title:                  parsed.data.title,
         displayDurationSeconds: parsed.data.displayDurationSeconds,
         categoryId:             parsed.data.categoryId,
@@ -232,9 +228,7 @@ export async function addHotLiveProduct(
 export type AddCatalogLiveProductInput = {
   productId: string
   variantId: string
-  nameSnapshot: string
-  priceSnapshot: number
-  currency: string
+  /** Name, price and currency are taken server-side from the catalog. */
   stockAllocated: number
   imageUrl?: string | null
 }
@@ -747,7 +741,6 @@ export type PageResponse<T> = {
 export type LiveFeedCardResponse = {
   id: string
   sellerId: string
-  storeId: string | null
   title: string
   sellerName: string | null
   thumbnailUrl: string | null
@@ -759,7 +752,6 @@ export type LiveFeedCardResponse = {
 export type LiveUpcomingCardResponse = {
   id: string
   sellerId: string
-  storeId: string | null
   title: string
   sellerName: string | null
   thumbnailUrl: string | null
@@ -987,12 +979,20 @@ export type LiveOrderItem = {
   imageUrl: string | null
 }
 
+export type SalesChannel = 'LIVE' | 'STORE'
+
 export type LiveOrderResponse = {
   id: string
   storeId: string | null
+  sellerId: string
+  salesChannel: SalesChannel
   liveSessionId: string | null
   status: 'OPEN' | 'PAID' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED'
   currency: string
+  /** Buyer service fee fixed when the order opened; 0 for LIVE orders. */
+  serviceFee: number
+  /** What the buyer pays: non-expired items (shipping included) + serviceFee. */
+  total: number
   items: LiveOrderItem[]
 }
 

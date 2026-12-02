@@ -77,9 +77,6 @@ export function LiveCatalogProductDrawer({ liveId, open, onClose, products, cate
         return addCatalogLiveProduct(liveId, {
           productId:      p.id,
           variantId:      variant.id,
-          nameSnapshot:   p.name,
-          priceSnapshot:  variant.effectivePrice,
-          currency:       p.currency,
           stockAllocated: variant.stock.availableQuantity,
           imageUrl:       getPrimaryImage(p),
         })

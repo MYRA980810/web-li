@@ -63,12 +63,11 @@ function buildCalendarCells(monthCursor: Date): CalendarCell[] {
 }
 
 type Props = {
-  storeId: string | null
   /** Featured live categories the seller picks the live's category from. */
   liveCategories: LiveCategory[]
 }
 
-export function ScheduleLiveForm({ storeId, liveCategories }: Props) {
+export function ScheduleLiveForm({ liveCategories }: Props) {
   const router  = useRouter()
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -156,8 +155,6 @@ export function ScheduleLiveForm({ storeId, liveCategories }: Props) {
       title:                  title.trim(),
       scheduledAt,
       thumbnailUrl,
-      context:                storeId ? 'STORE' : 'SELLER_PROFILE',
-      storeId:                storeId ?? undefined,
       displayDurationSeconds: 60,
       categoryId,
     })

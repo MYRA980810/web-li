@@ -85,6 +85,35 @@ export async function getStoreBySlug(slug: string): Promise<StoreCardResponse | 
   }
 }
 
+// ─── getSellerProfile ─────────────────────────────────────────────────────────
+
+/** Public seller profile (`GET /api/sellers/{sellerId}/profile`). Every field is
+ * always present; `null` means "unknown". `store` is null when the seller has
+ * no open store — the UI must not distinguish why. */
+export type SellerProfileResponse = {
+  sellerId: string
+  displayName: string | null
+  avatarUrl: string | null
+  city: string | null
+  livesCount: number | null
+  averageRating: number | null
+  reviewCount: number | null
+  store: { slug: string; name: string } | null
+}
+
+/** Returns null on 404 (unknown/disabled seller), any other non-OK status or a
+ * network failure — callers degrade instead of failing the page. */
+export async function getSellerProfile(sellerId: string): Promise<SellerProfileResponse | null> {
+  try {
+    const res = await fetch(`${API}/api/sellers/${encodeURIComponent(sellerId)}/profile`)
+    if (!res.ok) return null
+    return (await res.json()) as SellerProfileResponse
+  } catch (err) {
+    if (isNextInternalError(err)) throw err
+    return null
+  }
+}
+
 // ─── getStoreById ─────────────────────────────────────────────────────────────
 
 /**

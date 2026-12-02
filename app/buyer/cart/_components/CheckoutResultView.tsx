@@ -1,5 +1,6 @@
 import { formatMxn } from '@/lib/format'
 import type { StoreCheckoutResultResponse } from '@/lib/cartActions'
+import { orderBreakdownRows } from '@/lib/orderBreakdown'
 
 const SKIPPED_REASON_LABELS: Record<string, string> = {
   OUT_OF_STOCK: 'Sin stock',
@@ -29,46 +30,59 @@ export function CheckoutResultView({ results, storeNames, onContinue }: Props) {
       </div>
 
       <div className="flex flex-col gap-4">
-        {results.map((r) => (
-          <div key={r.storeId} className="buyer-checkout-result-card">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[14px] font-bold text-(--ink-0)">{storeNames.get(r.storeId) ?? 'Tienda'}</span>
+        {results.map((r) => {
+          const breakdown = r.succeeded ? orderBreakdownRows(r) : []
+          return (
+            <div key={r.storeId} className="buyer-checkout-result-card">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[14px] font-bold text-(--ink-0)">{storeNames.get(r.storeId) ?? 'Tienda'}</span>
+                {r.succeeded ? (
+                  <span className="buyer-checkout-status-pill success">Reservado</span>
+                ) : (
+                  <span className="buyer-checkout-status-pill failed">No procesado</span>
+                )}
+              </div>
+
               {r.succeeded ? (
-                <span className="buyer-checkout-status-pill success">Reservado</span>
+                <>
+                  <p className="text-[13px] text-(--ink-2)">Reservado, pendiente de confirmación de pago.</p>
+                  {breakdown.length > 0 && (
+                    // Server amounts only: total = productsSubtotal + shippingTotal + serviceFee.
+                    <dl className="flex flex-col gap-1 text-[13px]">
+                      {breakdown.map((row) =>
+                        row.key === 'total' ? (
+                          <div key={row.key} className="flex items-center justify-between text-(--ink-2)">
+                            <dt>{row.label}</dt>
+                            <dd className="font-bold text-(--ink-0)">{formatMxn(row.amount)}</dd>
+                          </div>
+                        ) : (
+                          <div key={row.key} className="flex items-center justify-between text-(--ink-3)">
+                            <dt>{row.label}</dt>
+                            <dd>{formatMxn(row.amount)}</dd>
+                          </div>
+                        ),
+                      )}
+                    </dl>
+                  )}
+                  {r.skippedLines.length > 0 && (
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[12px] text-(--ink-3)">Algunos productos no se pudieron reservar:</span>
+                      {r.skippedLines.map((s) => (
+                        <span key={`${s.productId}:${s.variantId ?? ''}`} className="text-[12px] text-(--ink-3)">
+                          • {SKIPPED_REASON_LABELS[s.reason] ?? s.reason}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </>
               ) : (
-                <span className="buyer-checkout-status-pill failed">No procesado</span>
+                <p className="text-[13px] text-red-400">
+                  {(r.failureReason && FAILURE_REASON_LABELS[r.failureReason]) ?? 'No pudimos procesar esta tienda'}
+                </p>
               )}
             </div>
-
-            {r.succeeded ? (
-              <>
-                <p className="text-[13px] text-(--ink-2)">
-                  Reservado, pendiente de confirmación de pago.
-                  {r.total != null && (
-                    <>
-                      {' '}
-                      Total: <span className="font-bold text-(--ink-0)">{formatMxn(r.total)}</span>
-                    </>
-                  )}
-                </p>
-                {r.skippedLines.length > 0 && (
-                  <div className="flex flex-col gap-1">
-                    <span className="text-[12px] text-(--ink-3)">Algunos productos no se pudieron reservar:</span>
-                    {r.skippedLines.map((s) => (
-                      <span key={`${s.productId}:${s.variantId ?? ''}`} className="text-[12px] text-(--ink-3)">
-                        • {SKIPPED_REASON_LABELS[s.reason] ?? s.reason}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </>
-            ) : (
-              <p className="text-[13px] text-red-400">
-                {(r.failureReason && FAILURE_REASON_LABELS[r.failureReason]) ?? 'No pudimos procesar esta tienda'}
-              </p>
-            )}
-          </div>
-        ))}
+          )
+        })}
       </div>
 
       <button className="live-launch-btn justify-center" onClick={onContinue}>Seguir comprando</button>

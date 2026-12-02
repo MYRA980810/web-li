@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { formatMxn, type StoreTopProduct } from '../../../_components/mockTienda'
+import { formatMxnWhole } from '@/lib/format'
+import type { StoreTopProduct } from '../../../_components/mockTienda'
 
 type Props = {
   products: StoreTopProduct[]
@@ -45,7 +46,7 @@ export function TopProductsOverlay({ products, totalAmount, periodLabel, onClose
           <span className="font-display font-bold text-[15px] text-brand-400 truncate">Productos Más Vendidos</span>
         </div>
         <div className="flex flex-col items-end shrink-0">
-          <span className="font-display font-bold text-[16px] text-(--ink-0)">{formatMxn(totalAmount)}</span>
+          <span className="font-display font-bold text-[16px] text-(--ink-0)">{formatMxnWhole(totalAmount)}</span>
           <span className="text-[10px] text-(--ink-3)">{periodLabel}</span>
         </div>
       </div>
@@ -57,7 +58,7 @@ export function TopProductsOverlay({ products, totalAmount, periodLabel, onClose
             <div className="flex flex-col gap-1.5 flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[13px] font-bold text-(--ink-0) truncate">{product.name}</span>
-                <span className="account-payment-amount shrink-0">{formatMxn(product.amount)}</span>
+                <span className="account-payment-amount shrink-0">{formatMxnWhole(product.amount)}</span>
               </div>
               <div className="flex items-center gap-2">
                 <div className="rank-progress-track">

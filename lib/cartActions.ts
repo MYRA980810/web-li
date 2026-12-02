@@ -37,8 +37,12 @@ export type StoreCheckoutResultResponse = {
   storeId: string
   succeeded: boolean
   orderId: string | null
-  /** Includes serviceFee — never add the fee again. Null on failure. */
+  /** productsSubtotal + shippingTotal + serviceFee. Null on failure. */
   total: number | null
+  /** Non-expired, non-shipping items. Null on failure. */
+  productsSubtotal: number | null
+  /** Shipping items. Null on failure. */
+  shippingTotal: number | null
   /** Buyer service fee charged on this order. Null on failure. */
   serviceFee: number | null
   currency: string | null

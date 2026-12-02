@@ -23,6 +23,7 @@ import {
   stockRemaining,
 } from '../_lib/livePlayerView'
 import { MOCK_LIVE_LIKE_COUNT } from '../_lib/liveMocks'
+import type { LiveSellerInfo, LiveStoreInfo } from '../_lib/liveHeader'
 import { LiveHeader } from './LiveHeader'
 import { LiveActionRail } from './LiveActionRail'
 import { LiveAudioControl } from './LiveAudioControl'
@@ -48,17 +49,12 @@ function getOrCreateViewerId(): string {
   }
 }
 
-export type LiveStoreInfo = {
-  id: string
-  name: string
-  logoUrl: string | null
-  followerCount: number
-}
-
 export type LiveFeedScreenProps = {
   live: LiveResponse | null
   products: LiveProductApiResponse[]
-  /** Null for lives without a store (SELLER_PROFILE context) or lookup failure. */
+  /** Seller shown in the header (from the public seller profile). */
+  seller: LiveSellerInfo
+  /** Store behind Follow; null for store-less sellers or lookup failure. */
   store: LiveStoreInfo | null
   initialFollowing: boolean
   initialOrder: LiveOrderResponse | null
@@ -101,7 +97,7 @@ function FollowSlot({ store, initialFollowing, children }: FollowSlotProps) {
 
 type LiveFeedContentProps = Omit<LiveFeedScreenProps, 'live'> & { live: LiveResponse }
 
-function LiveFeedContent({ live, products, store, initialFollowing, initialOrder }: LiveFeedContentProps) {
+function LiveFeedContent({ live, products, seller, store, initialFollowing, initialOrder }: LiveFeedContentProps) {
   const router = useRouter()
   const isLive = live.status === 'LIVE' && !!live.ivsPlaybackUrl
   const {
@@ -235,8 +231,8 @@ function LiveFeedContent({ live, products, store, initialFollowing, initialOrder
 
   const header = (follow: ReturnType<typeof useStoreFollow> | null) => (
     <LiveHeader
-      storeName={store?.name ?? 'Tienda'}
-      logoUrl={store?.logoUrl ?? null}
+      name={seller.name}
+      avatarUrl={seller.avatarUrl}
       subtitle={follow ? formatFollowerCount(follow.followerCount) : live.title}
       follow={follow ? { following: follow.following, pending: follow.pending, onToggle: follow.toggleFollow } : null}
       onClose={onClose}

@@ -8,6 +8,7 @@ import { formatMxn } from '@/lib/format'
 import { fallbackGradient, storeInitials } from '@/lib/visualFallbacks'
 import { useCart, cartLineKey } from '@/app/buyer/_providers/CartProvider'
 import type { StoreCheckoutResultResponse } from '@/lib/cartActions'
+import { cartTotals } from '@/lib/cartTotals'
 import type { CartLineView, CartStoreGroupView } from '@/lib/types'
 import { CheckoutResultView } from './CheckoutResultView'
 
@@ -71,8 +72,15 @@ export function CarritoScreen() {
     () => cart.groups.flatMap((g) => g.lines).filter((l) => selected.has(cartLineKey(l.productId, l.variantId))),
     [cart.groups, selected],
   )
-  const selectedTotal = selectedLines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0)
   const selectedCount = selectedLines.length
+  // Estimated grand total: payable selected lines + one service fee per store
+  // that will be checked out. The charged amount is the checkout's results[].total.
+  const totals = useMemo(
+    () => cartTotals(cart.groups, (l) => selected.has(cartLineKey(l.productId, l.variantId))),
+    [cart.groups, selected],
+  )
+  const selectedTotal = totals.total
+  const feeByStore = new Map(totals.groups.map((g) => [g.storeId, g.serviceFee]))
 
   function toggleItem(key: string) {
     setSelected((prev) => {
@@ -148,6 +156,7 @@ export function CarritoScreen() {
         cart.groups.map((group) => {
           const keys = group.lines.map((l) => cartLineKey(l.productId, l.variantId))
           const allSelected = keys.every((k) => selected.has(k))
+          const serviceFee = feeByStore.get(group.storeId) ?? 0
           return (
             <div key={group.storeId} className="flex flex-col">
               <div className="buyer-cart-store-header">
@@ -223,6 +232,13 @@ export function CarritoScreen() {
                   )
                 })}
               </div>
+
+              {serviceFee > 0 && (
+                <div className="flex items-center justify-between px-1 pt-3 text-[13px] text-(--ink-3)">
+                  <span>Servicio</span>
+                  <span>{formatMxn(serviceFee)}</span>
+                </div>
+              )}
             </div>
           )
         })

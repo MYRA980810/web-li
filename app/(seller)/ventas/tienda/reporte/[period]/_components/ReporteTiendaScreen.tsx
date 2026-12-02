@@ -4,13 +4,13 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { Ambient } from '@/components/Ambient'
 import { SellerBottomNav } from '@/components/SellerBottomNav'
+import { formatMxnWhole } from '@/lib/format'
 import {
   PERIOD_LABELS,
   STORE_STATUS_META,
   buildStoreFunnel,
   buildStoreTopProducts,
   filterSalesByPeriod,
-  formatMxn,
   getStoreTrendPercent,
   type StoreReportPeriod,
 } from '../../../_components/mockTienda'
@@ -105,7 +105,7 @@ function ReporteContent({ period }: Props) {
           </span>
         </div>
         <span className="income-amount">
-          {formatMxn(totalAmount)} <span className="text-[15px] font-bold text-(--ink-3)">MXN</span>
+          {formatMxnWhole(totalAmount)} <span className="text-[15px] font-bold text-(--ink-3)">MXN</span>
         </span>
         <span className="text-[12px] text-(--ink-2)">
           {sales.length} pedidos completados de {funnel[0]!.value} vistas de producto
@@ -128,7 +128,7 @@ function ReporteContent({ period }: Props) {
           </span>
           <div className="flex flex-col gap-0.5">
             <span className="text-[10px] font-bold tracking-[0.12em] text-(--ink-3) uppercase">Ticket Promedio</span>
-            <span className="ops-stat-value">{formatMxn(avgTicket)}</span>
+            <span className="ops-stat-value">{formatMxnWhole(avgTicket)}</span>
           </div>
         </div>
         <div className="ops-stat-card">
@@ -165,7 +165,7 @@ function ReporteContent({ period }: Props) {
               <div className="flex flex-col gap-1.5 flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[13px] font-bold text-(--ink-0) truncate">{product.name}</span>
-                  <span className="account-payment-amount shrink-0">{formatMxn(product.amount)}</span>
+                  <span className="account-payment-amount shrink-0">{formatMxnWhole(product.amount)}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="rank-progress-track">
@@ -200,14 +200,14 @@ function ReporteContent({ period }: Props) {
                 </div>
                 <div className="account-payment-right">
                   <span className={`account-status-pill ${meta.pillClass}`}>{meta.label}</span>
-                  <span className="account-payment-amount">{formatMxn(sale.amount)}</span>
+                  <span className="account-payment-amount">{formatMxnWhole(sale.amount)}</span>
                 </div>
               </div>
             )
           })}
         </div>
         <span className="text-[11px] text-(--ink-3) text-center">
-          {sales.length} pedidos en total · {formatMxn(totalAmount)}
+          {sales.length} pedidos en total · {formatMxnWhole(totalAmount)}
         </span>
       </div>
 

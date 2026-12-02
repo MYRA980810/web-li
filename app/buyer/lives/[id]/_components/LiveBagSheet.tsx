@@ -114,6 +114,12 @@ export function LiveBagSheet({ initialTab, cart, liveOrder, onClose, onCheckout 
                     ))}
                   </ul>
                 )}
+                {cart.serviceFee > 0 && (
+                  <div className="flex items-center justify-between px-1 text-[13px] text-white/55">
+                    <span>Servicio</span>
+                    <span>{formatMxn(cart.serviceFee)}</span>
+                  </div>
+                )}
                 <button type="button" onClick={onCheckout} disabled={cart.total === 0} className="live-bag-cta">
                   Ir a pagar · {formatMxn(cart.total)}
                 </button>
@@ -133,6 +139,16 @@ export function LiveBagSheet({ initialTab, cart, liveOrder, onClose, onCheckout 
                     />
                   ))}
                 </ul>
+                {liveOrder.breakdown.length > 0 && (
+                  <dl className="flex flex-col gap-1 px-1 text-[13px] text-white/55">
+                    {liveOrder.breakdown.map((row) => (
+                      <div key={row.key} className="flex items-center justify-between">
+                        <dt>{row.label}</dt>
+                        <dd>{formatMxn(row.amount)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
                 <div className="flex items-center justify-between rounded-2xl px-4 py-3 bg-white/5">
                   <span className="text-[14px] text-white/70">Total en este live</span>
                   <span className="font-display font-extrabold text-[16px] text-white">{formatMxn(liveOrder.total)}</span>

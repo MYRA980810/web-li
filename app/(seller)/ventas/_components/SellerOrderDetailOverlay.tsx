@@ -2,19 +2,14 @@
 
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { SHIPMENT_STATUS_META, buildShipmentTimeline, formatMxn, type Shipment } from './mockEnvios'
+import { formatMxnWhole } from '@/lib/format'
+import { ORDER_STATUS_META, buildOrderTimeline, type SellerOrderView } from '@/lib/sellerOrderView'
+import { OrderThumb } from './OrderThumb'
 
 type Props = {
-  shipment: Shipment
+  order: SellerOrderView
   onClose: () => void
 }
-
-const PersonIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-    <circle cx="10" cy="6.5" r="3.2" stroke="currentColor" strokeWidth="1.5" />
-    <path d="M3.5 17c0-3.3 2.9-6 6.5-6s6.5 2.7 6.5 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-  </svg>
-)
 
 const PinIcon = () => (
   <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -46,7 +41,7 @@ const DownloadIcon = () => (
   </svg>
 )
 
-export function OrderDetailOverlay({ shipment, onClose }: Props) {
+export function SellerOrderDetailOverlay({ order, onClose }: Props) {
   const [mounted, setMounted] = useState(false)
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- SSR-safe portal mount guard, no non-effect equivalent (mandated pattern, see AGENTS.md Bottom Nav Pattern)
@@ -62,8 +57,8 @@ export function OrderDetailOverlay({ shipment, onClose }: Props) {
 
   if (!mounted) return null
 
-  const timeline = buildShipmentTimeline(shipment)
-  const statusMeta = SHIPMENT_STATUS_META[shipment.status]
+  const timeline = buildOrderTimeline(order)
+  const statusMeta = ORDER_STATUS_META[order.status]
 
   return createPortal(
     <div className="order-detail-overlay" role="dialog" aria-modal="true" aria-label="Detalle del Pedido">
@@ -100,60 +95,29 @@ export function OrderDetailOverlay({ shipment, onClose }: Props) {
         </div>
 
         <div className="account-bank-card">
-          <div className="stock-product-thumb" style={{ background: 'var(--bg-2)' }}>
-            <span className="text-[24px]">{shipment.productEmoji}</span>
-          </div>
+          <OrderThumb src={order.imageUrl} alt={order.productLabel} />
           <div className="flex flex-col min-w-0">
-            <span className="account-bank-name truncate">{shipment.product}</span>
-            <span className="account-bank-mask">{shipment.orderCode}</span>
+            <span className="account-bank-name truncate">{order.productLabel}</span>
+            <span className="account-bank-mask">{order.orderCode}</span>
           </div>
-          <span className="account-payment-amount ml-auto shrink-0">{formatMxn(shipment.amount)}</span>
+          <span className="account-payment-amount ml-auto shrink-0">{formatMxnWhole(order.amount)}</span>
         </div>
 
-        <div className="flex flex-col gap-3">
-          <span className="text-[10px] font-bold tracking-[0.16em] text-(--ink-3) uppercase px-0.5">
-            Información del Comprador
-          </span>
-          <div className="account-bank-card">
-            <div className="account-bank-icon">
-              <PersonIcon />
+        {order.shippingAddress && (
+          <div className="flex flex-col gap-3">
+            <span className="text-[10px] font-bold tracking-[0.16em] text-(--ink-3) uppercase px-0.5">
+              Dirección de Envío
+            </span>
+            <div className="account-bank-card">
+              <div className="account-bank-icon">
+                <PinIcon />
+              </div>
+              <span className="text-[12px] text-(--ink-1) leading-relaxed">{order.shippingAddress}</span>
             </div>
-            <div className="flex flex-col min-w-0">
-              <span className="account-bank-name truncate">{shipment.customer}</span>
-              <span className="account-bank-mask">{shipment.customerPhone}</span>
-            </div>
           </div>
-        </div>
-
-        <div className="flex flex-col gap-3">
-          <span className="text-[10px] font-bold tracking-[0.16em] text-(--ink-3) uppercase px-0.5">
-            Dirección de Envío
-          </span>
-          <div className="account-bank-card">
-            <div className="account-bank-icon">
-              <PinIcon />
-            </div>
-            <span className="text-[12px] text-(--ink-1) leading-relaxed">{shipment.shippingAddress}</span>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between px-0.5">
-          <div className="flex flex-col gap-1">
-            <span className="text-[9px] font-bold tracking-[0.14em] text-(--ink-3) uppercase">Paquetería</span>
-            <span className="text-[13px] font-bold text-(--ink-0)">{shipment.carrier}</span>
-          </div>
-          <div className="flex flex-col gap-1 items-end">
-            <span className="text-[9px] font-bold tracking-[0.14em] text-(--ink-3) uppercase">Entrega Estimada</span>
-            <span className="text-[13px] font-bold text-(--ink-0)">{shipment.deliveryEstimateLabel}</span>
-          </div>
-        </div>
+        )}
 
         <div className="flex flex-col gap-2.5 pt-1">
-          {shipment.status === 'alerta' && (
-            <button type="button" className="seller-ghost-sm w-full justify-center text-[13px] disabled:opacity-60 disabled:cursor-not-allowed" disabled>
-              Reintentar Envío
-            </button>
-          )}
           <button
             type="button"
             className="live-launch-btn w-full justify-center text-[13px] disabled:opacity-60 disabled:cursor-not-allowed"

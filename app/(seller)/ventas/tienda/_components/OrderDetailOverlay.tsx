@@ -1,8 +1,14 @@
 'use client'
 
+// LEGACY, mock-backed: only the Reporte screen (StoreOrdersOverlay) still uses
+// this overlay with `StoreSale` mocks. The real order detail is
+// `SellerOrderDetailOverlay` in `app/(seller)/ventas/_components/`. Remove this
+// file once Reporte is wired to the backend analytics endpoint.
+
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { STORE_STATUS_META, buildSaleTimeline, formatMxn, type StoreSale } from './mockTienda'
+import { formatMxnWhole } from '@/lib/format'
+import { STORE_STATUS_META, buildSaleTimeline, type StoreSale } from './mockTienda'
 
 type Props = {
   sale: StoreSale
@@ -107,7 +113,7 @@ export function OrderDetailOverlay({ sale, onClose }: Props) {
             <span className="account-bank-name truncate">{sale.product}</span>
             <span className="account-bank-mask">{sale.sku}</span>
           </div>
-          <span className="account-payment-amount ml-auto shrink-0">{formatMxn(sale.amount)}</span>
+          <span className="account-payment-amount ml-auto shrink-0">{formatMxnWhole(sale.amount)}</span>
         </div>
 
         <div className="flex flex-col gap-3">

@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { STORE_STATUS_META, formatMxn, type StoreSale } from '../../../_components/mockTienda'
+import { formatMxnWhole } from '@/lib/format'
+import { STORE_STATUS_META, type StoreSale } from '../../../_components/mockTienda'
 import { OrderDetailOverlay } from '../../../_components/OrderDetailOverlay'
 
 type Props = {
@@ -41,7 +42,7 @@ export function StoreOrdersOverlay({ sales, totalAmount, periodLabel, onClose }:
           <span className="font-display font-bold text-[15px] text-brand-400 truncate">Pedidos</span>
         </div>
         <div className="flex flex-col items-end shrink-0">
-          <span className="font-display font-bold text-[16px] text-(--ink-0)">{formatMxn(totalAmount)}</span>
+          <span className="font-display font-bold text-[16px] text-(--ink-0)">{formatMxnWhole(totalAmount)}</span>
           <span className="text-[10px] text-(--ink-3)">{periodLabel}</span>
         </div>
       </div>
@@ -62,7 +63,7 @@ export function StoreOrdersOverlay({ sales, totalAmount, periodLabel, onClose }:
               <div className="flex flex-col gap-0.5 flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[13px] font-bold text-(--ink-0) truncate">{sale.product}</span>
-                  <span className="text-[13px] font-bold text-(--ink-0) shrink-0">{formatMxn(sale.amount)}</span>
+                  <span className="text-[13px] font-bold text-(--ink-0) shrink-0">{formatMxnWhole(sale.amount)}</span>
                 </div>
                 <span className="text-[11px] text-(--ink-3)">
                   {sale.customer} · {sale.dateLabel} {sale.timeLabel}

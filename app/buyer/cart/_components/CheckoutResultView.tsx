@@ -42,15 +42,23 @@ export function CheckoutResultView({ results, storeNames, onContinue }: Props) {
 
             {r.succeeded ? (
               <>
-                <p className="text-[13px] text-(--ink-2)">
-                  Reservado, pendiente de confirmación de pago.
-                  {r.total != null && (
-                    <>
-                      {' '}
-                      Total: <span className="font-bold text-(--ink-0)">{formatMxn(r.total)}</span>
-                    </>
-                  )}
-                </p>
+                <p className="text-[13px] text-(--ink-2)">Reservado, pendiente de confirmación de pago.</p>
+                {r.total != null && (
+                  // r.total already includes the service fee (and shipping):
+                  // never add the fee again nor label total − fee as products.
+                  <dl className="flex flex-col gap-1 text-[13px]">
+                    {r.serviceFee != null && r.serviceFee > 0 && (
+                      <div className="flex items-center justify-between text-(--ink-3)">
+                        <dt>Servicio</dt>
+                        <dd>{formatMxn(r.serviceFee)}</dd>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between text-(--ink-2)">
+                      <dt>Total</dt>
+                      <dd className="font-bold text-(--ink-0)">{formatMxn(r.total)}</dd>
+                    </div>
+                  </dl>
+                )}
                 {r.skippedLines.length > 0 && (
                   <div className="flex flex-col gap-1">
                     <span className="text-[12px] text-(--ink-3)">Algunos productos no se pudieron reservar:</span>

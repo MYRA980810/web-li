@@ -72,7 +72,7 @@ function line(overrides: Partial<CartStoreGroupView['lines'][number]>): CartStor
 
 describe('cartBagSummary', () => {
   it('returns an empty summary for an empty cart', () => {
-    expect(cartBagSummary([])).toEqual({ lines: [], total: 0 })
+    expect(cartBagSummary([])).toEqual({ lines: [], serviceFee: 0, total: 0 })
   })
 
   it('flattens lines across stores and totals quantity × unit price', () => {
@@ -97,11 +97,41 @@ describe('cartBagSummary', () => {
     expect(summary.lines).toHaveLength(2)
     expect(summary.total).toBe(20)
   })
+
+  it('includes one service fee per store with payable lines in the checkout total', () => {
+    const summary = cartBagSummary([
+      group('s1', [line({ productId: 'a', unitPrice: 200, quantity: 2 })], 2),
+      group('s2', [line({ productId: 'b', unitPrice: 50, blockedReason: 'LIVE_EXCLUSIVE' })], 2),
+    ])
+    expect(summary.serviceFee).toBe(2)
+    expect(summary.total).toBe(402)
+  })
 })
 
 describe('liveOrderSummary', () => {
   it('returns an empty summary when there is no active order', () => {
     expect(liveOrderSummary(null)).toEqual({ items: [], count: 0, total: 0 })
+  })
+
+  it('uses the server total instead of summing items', () => {
+    const summary = liveOrderSummary({
+      total: 450,
+      items: [
+        { id: 'i1', productId: null, productName: 'Hot', unitPrice: 50, currency: 'MXN', quantity: 2, subtotal: 100, status: 'RESERVED', imageUrl: null },
+      ],
+    })
+    expect(summary.total).toBe(450)
+  })
+
+  it('falls back to non-expired item subtotals when the server total is missing', () => {
+    const summary = liveOrderSummary({
+      items: [
+        { id: 'i1', productId: null, productName: 'Hot', unitPrice: 50, currency: 'MXN', quantity: 2, subtotal: 100, status: 'RESERVED', imageUrl: null },
+        { id: 'i2', productId: 'p', productName: 'Vencido', unitPrice: 70, currency: 'MXN', quantity: 1, subtotal: 70, status: 'EXPIRED', imageUrl: null },
+      ],
+    })
+    expect(summary.count).toBe(2)
+    expect(summary.total).toBe(100)
   })
 
   it('counts order lines and sums their subtotals', () => {

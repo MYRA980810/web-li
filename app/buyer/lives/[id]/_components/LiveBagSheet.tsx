@@ -114,6 +114,12 @@ export function LiveBagSheet({ initialTab, cart, liveOrder, onClose, onCheckout 
                     ))}
                   </ul>
                 )}
+                {cart.serviceFee > 0 && (
+                  <div className="flex items-center justify-between px-1 text-[13px] text-white/55">
+                    <span>Servicio</span>
+                    <span>{formatMxn(cart.serviceFee)}</span>
+                  </div>
+                )}
                 <button type="button" onClick={onCheckout} disabled={cart.total === 0} className="live-bag-cta">
                   Ir a pagar · {formatMxn(cart.total)}
                 </button>

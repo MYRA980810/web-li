@@ -981,7 +981,9 @@ export type LiveOrderItem = {
 
 export type SalesChannel = 'LIVE' | 'STORE'
 
-export type LiveOrderResponse = {
+/** Backend `OrderResponse` — shared by `/api/orders/*` and the live
+ * `/buy`/`/exit` endpoints (there is no separate live order shape). */
+export type OrderResponse = {
   id: string
   storeId: string | null
   sellerId: string
@@ -989,12 +991,19 @@ export type LiveOrderResponse = {
   liveSessionId: string | null
   status: 'OPEN' | 'PAID' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED'
   currency: string
-  /** Buyer service fee fixed when the order opened; 0 for LIVE orders. */
+  /** Effective buyer service fee: 0 for LIVE, CANCELLED or nothing left to pay. */
   serviceFee: number
-  /** What the buyer pays: non-expired items (shipping included) + serviceFee. */
+  /** Non-expired, non-shipping items. */
+  productsSubtotal: number
+  /** Non-expired SHIPPING items. */
+  shippingTotal: number
+  /** What the buyer pays: productsSubtotal + shippingTotal + serviceFee. */
   total: number
   items: LiveOrderItem[]
 }
+
+/** The live bag's order is the plain `OrderResponse`. */
+export type LiveOrderResponse = OrderResponse
 
 export type BuyLiveProductResult =
   | { ok: true;  order: LiveOrderResponse }

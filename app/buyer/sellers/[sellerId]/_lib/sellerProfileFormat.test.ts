@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest'
+import { formatDuration, formatRelativeDays, formatShortDate, formatViewCount, upcomingDateParts } from './sellerProfileFormat'
+
+describe('formatShortDate', () => {
+  it('formats day and short Spanish month in Mexico City time', () => {
+    expect(formatShortDate('2026-11-24T19:00:00Z')).toBe('24 nov')
+    // 03:00Z on Nov 1 is still Oct 31 in Mexico City.
+    expect(formatShortDate('2026-11-01T03:00:00Z')).toBe('31 oct')
+  })
+})
+
+describe('upcomingDateParts', () => {
+  it('returns a padded day, upper-case month and a 12h time', () => {
+    // 01:00Z on Dec 3 = 7:00 PM Dec 2 in Mexico City (UTC-6).
+    expect(upcomingDateParts('2026-12-03T01:00:00Z')).toEqual({ day: '02', month: 'DIC', time: '7:00 PM' })
+  })
+
+  it('handles noon and midnight', () => {
+    expect(upcomingDateParts('2026-12-02T18:30:00Z').time).toBe('12:30 PM')
+    expect(upcomingDateParts('2026-12-02T06:05:00Z').time).toBe('12:05 AM')
+  })
+})
+
+describe('formatRelativeDays', () => {
+  const now = Date.parse('2026-11-27T18:00:00Z')
+
+  it('says "Hoy" for the same day and "Ayer" for one day back', () => {
+    expect(formatRelativeDays('2026-11-27T10:00:00Z', now)).toBe('Hoy')
+    expect(formatRelativeDays('2026-11-26T10:00:00Z', now)).toBe('Ayer')
+  })
+
+  it('counts days, then weeks, then months', () => {
+    expect(formatRelativeDays('2026-11-25T10:00:00Z', now)).toBe('Hace 2 días')
+    expect(formatRelativeDays('2026-11-13T10:00:00Z', now)).toBe('Hace 2 semanas')
+    expect(formatRelativeDays('2026-11-20T10:00:00Z', now)).toBe('Hace 1 semana')
+    expect(formatRelativeDays('2026-09-20T10:00:00Z', now)).toBe('Hace 2 meses')
+    expect(formatRelativeDays('2026-10-20T10:00:00Z', now)).toBe('Hace 1 mes')
+  })
+
+  it('clamps future dates to "Hoy"', () => {
+    expect(formatRelativeDays('2026-11-29T10:00:00Z', now)).toBe('Hoy')
+  })
+})
+
+describe('formatDuration / formatViewCount', () => {
+  it('formats minutes and hours', () => {
+    expect(formatDuration(38)).toBe('38 min')
+    expect(formatDuration(60)).toBe('1 h')
+    expect(formatDuration(95)).toBe('1 h 35 min')
+  })
+
+  it('formats view counts with es-MX grouping', () => {
+    expect(formatViewCount(600)).toBe('600 vistas')
+    expect(formatViewCount(1)).toBe('1 vista')
+    expect(formatViewCount(12400)).toBe('12,400 vistas')
+  })
+})

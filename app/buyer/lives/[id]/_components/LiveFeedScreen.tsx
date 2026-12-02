@@ -54,9 +54,8 @@ export type LiveFeedScreenProps = {
   products: LiveProductApiResponse[]
   /** Seller shown in the header (from the public seller profile). */
   seller: LiveSellerInfo
-  /** Seller account behind Follow; null hides it (lookup failure or own live). */
+  /** Seller account behind Follow; null hides it (lookup failure, unknown status or own live). */
   follow: LiveFollowInfo | null
-  initialFollowing: boolean
   initialOrder: LiveOrderResponse | null
 }
 
@@ -84,20 +83,19 @@ export function LiveFeedScreen({ live, ...rest }: LiveFeedScreenProps) {
 
 type FollowSlotProps = {
   follow: LiveFollowInfo
-  initialFollowing: boolean
   children: (follow: ReturnType<typeof useSellerFollow>) => React.ReactNode
 }
 
 /** Hooks can't be conditional, so the follow state lives in a child that
  * only mounts when Follow is available. */
-function FollowSlot({ follow: target, initialFollowing, children }: FollowSlotProps) {
-  const follow = useSellerFollow(target.sellerId, initialFollowing, target.followerCount)
+function FollowSlot({ follow: target, children }: FollowSlotProps) {
+  const follow = useSellerFollow(target.sellerId, target.following, target.followerCount)
   return <>{children(follow)}</>
 }
 
 type LiveFeedContentProps = Omit<LiveFeedScreenProps, 'live'> & { live: LiveResponse }
 
-function LiveFeedContent({ live, products, seller, follow: followTarget, initialFollowing, initialOrder }: LiveFeedContentProps) {
+function LiveFeedContent({ live, products, seller, follow: followTarget, initialOrder }: LiveFeedContentProps) {
   const router = useRouter()
   const isLive = live.status === 'LIVE' && !!live.ivsPlaybackUrl
   const {
@@ -263,7 +261,7 @@ function LiveFeedContent({ live, products, seller, follow: followTarget, initial
 
       <div className="relative z-10 mx-auto flex h-full max-w-[480px] flex-col gap-3 px-4 pt-[max(env(safe-area-inset-top),16px)] pb-[max(env(safe-area-inset-bottom),16px)]">
         {followTarget ? (
-          <FollowSlot follow={followTarget} initialFollowing={initialFollowing}>
+          <FollowSlot follow={followTarget}>
             {(follow) => header(follow)}
           </FollowSlot>
         ) : (

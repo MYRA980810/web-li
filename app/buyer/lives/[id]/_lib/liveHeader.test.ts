@@ -17,19 +17,19 @@ function profile(overrides: Partial<SellerProfileResponse> = {}): SellerProfileR
 }
 
 function sources(overrides: Partial<LiveHeaderSources> = {}): LiveHeaderSources {
-  return { profile: profile(), storeLogoUrl: null, followerCount: 120, viewerId: 'b1', ...overrides }
+  return { profile: profile(), storeLogoUrl: null, followerCount: 120, following: false, viewerId: 'b1', ...overrides }
 }
 
 describe('resolveLiveHeader', () => {
   it('shows the seller and exposes Follow on the seller account', () => {
     const header = resolveLiveHeader(sources())
     expect(header.seller).toEqual({ name: 'María López', avatarUrl: 'https://img/avatar.jpg' })
-    expect(header.follow).toEqual({ sellerId: 's1', followerCount: 120 })
+    expect(header.follow).toEqual({ sellerId: 's1', followerCount: 120, following: false })
   })
 
   it('keeps Follow for a store-less seller', () => {
     const header = resolveLiveHeader(sources({ profile: profile({ store: null }) }))
-    expect(header.follow).toEqual({ sellerId: 's1', followerCount: 120 })
+    expect(header.follow).toEqual({ sellerId: 's1', followerCount: 120, following: false })
   })
 
   it('keeps Follow for an anonymous viewer', () => {
@@ -38,6 +38,14 @@ describe('resolveLiveHeader', () => {
 
   it('hides Follow when the viewer is the seller themself', () => {
     expect(resolveLiveHeader(sources({ viewerId: 's1' })).follow).toBeNull()
+  })
+
+  it('carries an already-followed state', () => {
+    expect(resolveLiveHeader(sources({ following: true })).follow).toEqual({ sellerId: 's1', followerCount: 120, following: true })
+  })
+
+  it('hides Follow when the following status is unknown', () => {
+    expect(resolveLiveHeader(sources({ following: null })).follow).toBeNull()
   })
 
   it('hides Follow when the follower count could not be loaded', () => {

@@ -29,19 +29,20 @@ export default async function BuyerLiveDetailPage({
   // avatar; Follow targets the seller account. The store card is only fetched
   // as an avatar fallback. Any failure degrades to no Follow — never to a
   // broken player.
-  const [profile, followerCountResult, initialFollowing, session] = live
+  const [profile, followerCountResult, following, session] = live
     ? await Promise.all([
         getSellerProfile(live.sellerId),
         getSellerFollowerCount(live.sellerId),
         getSellerFollowingStatus(live.sellerId),
         getSessionPayload(),
       ])
-    : [null, null, false, null]
+    : [null, null, null, null]
   const storeCard = profile?.store && !profile.avatarUrl ? await getStoreBySlug(profile.store.slug) : null
   const { seller, follow } = resolveLiveHeader({
     profile,
     storeLogoUrl: storeCard?.logoUrl ?? null,
     followerCount: followerCountResult?.ok ? followerCountResult.count : null,
+    following,
     viewerId: session?.sub ?? null,
   })
 
@@ -51,7 +52,6 @@ export default async function BuyerLiveDetailPage({
       products={products}
       seller={seller}
       follow={follow}
-      initialFollowing={initialFollowing}
       initialOrder={initialOrder}
     />
   )

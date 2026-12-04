@@ -11,7 +11,7 @@ export type SellerFollowState = {
   toggleFollow: () => void
 }
 
-/** Optimistic follow/unfollow of the live's seller account; reverts on any
+/** Optimistic follow/unfollow of a seller account; reverts on any
  * failure (including 422 CANNOT_FOLLOW_SELF), keeping the server message. */
 export function useSellerFollow(sellerId: string, initialFollowing: boolean, initialCount: number): SellerFollowState {
   const [following, setFollowing] = useState(initialFollowing)

@@ -1,5 +1,40 @@
 import { describe, expect, it } from 'vitest'
-import { formatDuration, formatRelativeDays, formatShortDate, formatViewCount, upcomingDateParts } from './sellerProfileFormat'
+import {
+  formatDuration,
+  formatRelativeDays,
+  formatShortDate,
+  formatStarLabel,
+  formatViewCount,
+  starFills,
+  upcomingDateParts,
+} from './sellerProfileFormat'
+
+describe('starFills', () => {
+  it('fills whole stars and leaves the rest empty', () => {
+    expect(starFills(4)).toEqual(['full', 'full', 'full', 'full', 'empty'])
+    expect(starFills(5)).toEqual(['full', 'full', 'full', 'full', 'full'])
+  })
+
+  it('draws a half star for 0.5 steps', () => {
+    expect(starFills(3.5)).toEqual(['full', 'full', 'full', 'half', 'empty'])
+    expect(starFills(0.5)).toEqual(['half', 'empty', 'empty', 'empty', 'empty'])
+  })
+
+  it('snaps averages to the nearest half star and clamps to 0..5', () => {
+    expect(starFills(4.62)).toEqual(['full', 'full', 'full', 'full', 'half'])
+    expect(starFills(4.8)).toEqual(['full', 'full', 'full', 'full', 'full'])
+    expect(starFills(-1)).toEqual(['empty', 'empty', 'empty', 'empty', 'empty'])
+    expect(starFills(9)).toEqual(['full', 'full', 'full', 'full', 'full'])
+  })
+})
+
+describe('formatStarLabel', () => {
+  it('reads whole and half ratings in Spanish', () => {
+    expect(formatStarLabel(4)).toBe('4 de 5 estrellas')
+    expect(formatStarLabel(4.5)).toBe('4.5 de 5 estrellas')
+    expect(formatStarLabel(4.62)).toBe('4.5 de 5 estrellas')
+  })
+})
 
 describe('formatShortDate', () => {
   it('formats day and short Spanish month in Mexico City time', () => {

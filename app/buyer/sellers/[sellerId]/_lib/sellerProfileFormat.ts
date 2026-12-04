@@ -97,6 +97,24 @@ export function formatDuration(minutes: number): string {
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`
 }
 
+export type StarFill = 'full' | 'half' | 'empty'
+
+/** Rating snapped to the nearest half star, clamped to 0..5. */
+function snapToHalfStar(rating: number): number {
+  return Math.min(5, Math.max(0, Math.round(rating * 2) / 2))
+}
+
+/** Fill of each of the 5 stars: 3.5 → full ×3, half, empty. */
+export function starFills(rating: number): StarFill[] {
+  const snapped = snapToHalfStar(rating)
+  return [1, 2, 3, 4, 5].map((n) => (snapped >= n ? 'full' : snapped >= n - 0.5 ? 'half' : 'empty'))
+}
+
+/** 4.5 → "4.5 de 5 estrellas" */
+export function formatStarLabel(rating: number): string {
+  return `${snapToHalfStar(rating)} de 5 estrellas`
+}
+
 /** 600 → "600 vistas", 1 → "1 vista" */
 export function formatViewCount(count: number): string {
   return count === 1 ? '1 vista' : `${count.toLocaleString('es-MX')} vistas`

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { formatStarLabel, starFills } from '../_lib/sellerProfileFormat'
 
 export type SellerProfileIconProps = { size?: number }
 
@@ -88,25 +89,32 @@ export function VerifiedIcon({ size = 22 }: SellerProfileIconProps) {
 export type StarRowProps = { rating: number; size?: number }
 
 /** Five stars; `rating` is rounded to the nearest whole star. */
-export function StarRow({ rating, size = 13 }: StarRowProps) {
-  const filled = Math.round(rating)
+const STAR_PATH = 'M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z'
+
+function Star({ size, className }: { size: number; className: string }) {
   return (
-    <span className="inline-flex items-center gap-0.5" role="img" aria-label={`${filled} de 5 estrellas`}>
-      {[1, 2, 3, 4, 5].map((n) => (
-        <svg
-          key={n}
-          viewBox="0 0 24 24"
-          width={size}
-          height={size}
-          aria-hidden="true"
-          className={n <= filled ? 'text-brand-400' : 'text-(--ink-4)'}
-        >
-          <path
-            fill="currentColor"
-            d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"
-          />
-        </svg>
-      ))}
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" className={className}>
+      <path fill="currentColor" d={STAR_PATH} />
+    </svg>
+  )
+}
+
+/** Five stars with half-star support (0.5 steps, see starFills). */
+export function StarRow({ rating, size = 13 }: StarRowProps) {
+  return (
+    <span className="inline-flex items-center gap-0.5" role="img" aria-label={formatStarLabel(rating)}>
+      {starFills(rating).map((fill, i) =>
+        fill === 'half' ? (
+          <span key={i} className="relative inline-flex">
+            <Star size={size} className="text-(--ink-4)" />
+            <span className="absolute inset-y-0 left-0 w-1/2 overflow-hidden">
+              <Star size={size} className="text-brand-400" />
+            </span>
+          </span>
+        ) : (
+          <Star key={i} size={size} className={fill === 'full' ? 'text-brand-400' : 'text-(--ink-4)'} />
+        ),
+      )}
     </span>
   )
 }

@@ -1,3 +1,4 @@
+import { reviewStarBucket } from './sellerProfileMappers'
 import type { RatingBreakdown, SellerReviewView, StarRating } from './sellerProfileView'
 
 export type ReviewFilter = 'all' | '5' | '4' | '3-or-less'
@@ -8,7 +9,10 @@ export type RatingDistributionRow = { stars: StarRating; count: number; percent:
 
 const STARS_DESC: StarRating[] = [5, 4, 3, 2, 1]
 
-function matchesFilter(rating: StarRating, filter: ReviewFilter): boolean {
+/** Half-star ratings use the same bucket as the backend breakdown (4.5 → 5★),
+ * so a chip's count matches the reviews it shows. */
+function matchesFilter(overallRating: number, filter: ReviewFilter): boolean {
+  const rating = reviewStarBucket(overallRating)
   switch (filter) {
     case 'all':
       return true

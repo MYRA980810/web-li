@@ -9,6 +9,8 @@ export type SellerHeroProps = {
 }
 
 export function SellerHero({ seller }: SellerHeroProps) {
+  const subtitle = [seller.handle ? `@${seller.handle}` : null, seller.location].filter(Boolean).join(' · ')
+
   return (
     <section className="relative h-[58svh] min-h-[380px] max-h-[640px] w-full overflow-hidden">
       <div className="seller-profile-hero-photo absolute inset-0">
@@ -33,9 +35,7 @@ export function SellerHero({ seller }: SellerHeroProps) {
             </span>
           )}
         </h1>
-        <p className="text-[14px] text-(--ink-2)">
-          @{seller.handle} · {seller.location}
-        </p>
+        {subtitle && <p className="text-[14px] text-(--ink-2)">{subtitle}</p>}
       </div>
     </section>
   )

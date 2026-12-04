@@ -4,7 +4,7 @@ import { PastLivesSection } from './PastLivesSection'
 import { ReviewsSection } from './ReviewsSection'
 import { SellerHero } from './SellerHero'
 import { SellerProfileActions } from './SellerProfileActions'
-import { SellerStats } from './SellerStats'
+import { SellerStoreLink } from './SellerStoreLink'
 
 export type SellerProfileScreenProps = {
   seller: BuyerSellerProfileView
@@ -21,8 +21,18 @@ export function SellerProfileScreen({ seller, now }: SellerProfileScreenProps) {
 
         <div className="flex flex-col gap-7 px-5 pt-4">
           <div className="reveal d1 flex flex-col gap-4">
-            <SellerStats rating={seller.rating} reviewCount={seller.reviewCount} livesCount={seller.livesCount} />
-            <SellerProfileActions upcomingLive={seller.upcomingLive} />
+            <SellerProfileActions
+              sellerId={seller.id}
+              stats={{
+                rating: seller.rating,
+                reviewCount: seller.reviewCount,
+                livesCount: seller.livesCount,
+                followersCount: seller.followersCount,
+              }}
+              follow={seller.follow}
+              upcomingLive={seller.upcomingLive}
+            />
+            {seller.store && <SellerStoreLink store={seller.store} />}
           </div>
 
           <div className="reveal d2">

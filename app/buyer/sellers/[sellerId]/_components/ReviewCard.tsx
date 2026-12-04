@@ -30,9 +30,9 @@ export function ReviewCard({ review, now }: ReviewCardProps) {
           <StarRow rating={review.rating} />
         </div>
       </div>
-      <p className="text-[13px] leading-relaxed text-(--ink-2)">{review.comment}</p>
+      {review.comment && <p className="text-[13px] leading-relaxed text-(--ink-2)">{review.comment}</p>}
       {review.purchasedInLiveTitle && (
-        <p className="text-[12px] font-semibold text-brand-300 truncate">Compraste en: {review.purchasedInLiveTitle}</p>
+        <p className="text-[12px] font-semibold text-brand-300 truncate">Comprado en el live: {review.purchasedInLiveTitle}</p>
       )}
     </article>
   )

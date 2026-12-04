@@ -11,7 +11,10 @@ function profile(overrides: Partial<SellerProfileResponse> = {}): SellerProfileR
     livesCount: 3,
     averageRating: null,
     reviewCount: 0,
-    store: { slug: 'tienda-aurora', name: 'Tienda Aurora' },
+    store: { slug: 'tienda-aurora', name: 'Tienda Aurora', openForSales: true },
+    followersCount: 120,
+    isFollowing: false,
+    ratingBreakdown: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 },
     ...overrides,
   }
 }

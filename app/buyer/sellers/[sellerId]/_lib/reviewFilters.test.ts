@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { filterReviews, ratingDistribution, reviewFilterOptions } from './reviewFilters'
-import type { RatingBreakdown, SellerReviewView, StarRating } from './sellerProfileView'
+import type { RatingBreakdown, SellerReviewView } from './sellerProfileView'
 
-function review(id: string, rating: StarRating): SellerReviewView {
+function review(id: string, rating: number): SellerReviewView {
   return { id, authorName: id, rating, comment: '', createdAt: '2026-11-20T12:00:00Z', purchasedInLiveTitle: null }
 }
 
@@ -18,6 +18,13 @@ describe('filterReviews', () => {
   it('keeps only exact 5-star and 4-star reviews', () => {
     expect(filterReviews(reviews, '5').map((r) => r.id)).toEqual(['a', 'e'])
     expect(filterReviews(reviews, '4').map((r) => r.id)).toEqual(['b'])
+  })
+
+  it('buckets half-star ratings by rounding up, like the backend breakdown', () => {
+    const halves = [review('h45', 4.5), review('h35', 3.5), review('h25', 2.5), review('h40', 4)]
+    expect(filterReviews(halves, '5').map((r) => r.id)).toEqual(['h45'])
+    expect(filterReviews(halves, '4').map((r) => r.id)).toEqual(['h35', 'h40'])
+    expect(filterReviews(halves, '3-or-less').map((r) => r.id)).toEqual(['h25'])
   })
 
   it('groups 3 stars or less together', () => {

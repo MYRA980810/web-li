@@ -8,10 +8,12 @@ import { SectionHeader } from './SectionHeader'
 
 export type ReviewsSectionProps = {
   sellerName: string
-  rating: number
-  reviewCount: number
-  ratingBreakdown: RatingBreakdown
-  /** Most recent first. */
+  /** Null when there are no reviews or the source failed. */
+  rating: number | null
+  /** 0 = no reviews; null = unknown. */
+  reviewCount: number | null
+  ratingBreakdown: RatingBreakdown | null
+  /** Most recent first (first page only). */
   reviews: SellerReviewView[]
   now: number
 }
@@ -22,13 +24,23 @@ export function ReviewsSection({ sellerName, rating, reviewCount, ratingBreakdow
   const [sheetOpen, setSheetOpen] = useState(false)
   const closeSheet = useCallback(() => setSheetOpen(false), [])
 
+  if (reviewCount === 0) {
+    return (
+      <section className="flex flex-col gap-3">
+        <SectionHeader title="Reseñas" />
+        <p className="text-[13px] text-(--ink-3)">Sin reseñas todavía</p>
+      </section>
+    )
+  }
+
+  // Unknown count with nothing loaded (lookups failed): hide the section.
   if (reviews.length === 0) return null
 
   return (
     <section className="flex flex-col gap-3">
       <SectionHeader
         title="Reseñas"
-        actionLabel={`Ver las ${reviewCount.toLocaleString('es-MX')}`}
+        actionLabel={reviewCount !== null ? `Ver las ${reviewCount.toLocaleString('es-MX')}` : 'Ver todas'}
         onAction={() => setSheetOpen(true)}
       />
       <div className="flex flex-col gap-3">

@@ -14,7 +14,7 @@ import {
 import { useCart } from '@/app/buyer/_providers/CartProvider'
 import { formatMxn } from '@/lib/format'
 import { useIvsLivePlayer } from '../_hooks/useIvsLivePlayer'
-import { useSellerFollow } from '../_hooks/useSellerFollow'
+import { useSellerFollow } from '@/hooks/useSellerFollow'
 import {
   cartBagSummary,
   formatFollowerCount,

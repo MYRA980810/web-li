@@ -94,7 +94,7 @@ export function UpcomingSlot({ slot, domId, isCurrent, now, reminders, gridColum
           >
             <span className="flex items-center -space-x-1.5 shrink-0">
               {items.slice(0, MAX_STACKED_AVATARS).map((item) => (
-                <StoreAvatar key={item.id} sellerName={item.sellerName} size="md" stacked />
+                <StoreAvatar key={item.id} sellerName={item.sellerName} avatarUrl={item.sellerAvatarUrl} size="md" stacked />
               ))}
             </span>
             <span className="flex-1 min-w-0 truncate">{expanded ? 'Contraer franja' : `Ver los ${items.length} en cuadrícula`}</span>

@@ -56,15 +56,6 @@ export function CloseIcon({ size }: SellerProfileIconProps) {
   )
 }
 
-export function BellIcon({ size }: SellerProfileIconProps) {
-  return (
-    <LineIcon size={size}>
-      <path d="M6 9a6 6 0 1 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9" />
-      <path d="M10 19a2 2 0 0 0 4 0" />
-    </LineIcon>
-  )
-}
-
 export function ChevronRightIcon({ size = 14 }: SellerProfileIconProps) {
   return (
     <LineIcon size={size}>

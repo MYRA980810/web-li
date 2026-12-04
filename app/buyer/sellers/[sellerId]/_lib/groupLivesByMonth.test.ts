@@ -3,7 +3,7 @@ import { groupLivesByMonth } from './groupLivesByMonth'
 import type { SellerPastLiveView } from './sellerProfileView'
 
 function live(id: string, startedAt: string): SellerPastLiveView {
-  return { id, title: `Live ${id}`, coverUrl: null, startedAt, durationMinutes: 30, viewCount: 100 }
+  return { id, title: `Live ${id}`, coverUrl: null, startedAt, durationMinutes: 30, peakViewers: 100 }
 }
 
 describe('groupLivesByMonth', () => {

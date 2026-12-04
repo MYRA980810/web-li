@@ -1,11 +1,10 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useSellerFollow, type SellerFollowState } from '@/hooks/useSellerFollow'
 import { buildSellerStats, type SellerStatsInput } from '../_lib/sellerStats'
-import type { SellerFollowView, SellerUpcomingLiveView } from '../_lib/sellerProfileView'
+import type { SellerFollowView } from '../_lib/sellerProfileView'
 import { SellerStats } from './SellerStats'
-import { UpcomingLiveCard } from './UpcomingLiveCard'
 
 export type SellerProfileActionsProps = {
   sellerId: string
@@ -13,7 +12,6 @@ export type SellerProfileActionsProps = {
   stats: SellerStatsInput
   /** Null hides Follow (unknown status/count, or the viewer is this seller). */
   follow: SellerFollowView | null
-  upcomingLive: SellerUpcomingLiveView | null
 }
 
 type FollowSlotProps = {
@@ -43,29 +41,14 @@ function FollowButton({ follow }: { follow: SellerFollowState }) {
   )
 }
 
-// MOCK: the "next live" reminder is a local-only toggle until lives by seller
-// (and their reminders) are wired. TODO(backend PR E): use the real upcoming live.
-export function SellerProfileActions({ sellerId, stats, follow, upcomingLive }: SellerProfileActionsProps) {
-  const [reminded, setReminded] = useState(false)
-  const toggleReminder = () => setReminded((v) => !v)
-
+export function SellerProfileActions({ sellerId, stats, follow }: SellerProfileActionsProps) {
   const layout = (followersCount: number | null, followState: SellerFollowState | null) => (
     <div className="flex flex-col gap-4">
       <SellerStats items={buildSellerStats({ ...stats, followersCount })} />
 
-      {(followState || upcomingLive) && (
+      {followState && (
         <div className="flex gap-3">
-          {followState && <FollowButton follow={followState} />}
-          {upcomingLive && (
-            <button
-              type="button"
-              onClick={toggleReminder}
-              aria-pressed={reminded}
-              className={`buyer-message-btn seller-profile-notify-btn flex-1 min-h-12${reminded ? ' active' : ''}`}
-            >
-              {reminded ? 'Te avisaremos ✓' : 'Avisarme del próximo'}
-            </button>
-          )}
+          <FollowButton follow={followState} />
         </div>
       )}
 
@@ -74,8 +57,6 @@ export function SellerProfileActions({ sellerId, stats, follow, upcomingLive }: 
           {followState.error}
         </p>
       )}
-
-      {upcomingLive && <UpcomingLiveCard live={upcomingLive} reminded={reminded} onToggleReminder={toggleReminder} />}
     </div>
   )
 

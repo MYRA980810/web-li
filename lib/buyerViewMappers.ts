@@ -22,6 +22,7 @@ export function toBuyerStoreView(store: StoreCardResponse): BuyerStoreView {
     rankingPosition: store.rankingPosition,
     followerCount: store.followerCount,
     liveNow: store.liveNow,
+    ownerId: typeof store.ownerId === 'string' && store.ownerId !== '' ? store.ownerId : null,
   }
 }
 

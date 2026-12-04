@@ -59,13 +59,14 @@ function storeCard(overrides: Partial<StoreCardResponse> = {}): StoreCardRespons
     rankingPosition: null,
     followerCount: 120,
     liveNow: false,
+    ownerId: 'seller-1',
     openForSales: true,
     temporarilyClosed: false,
     ...overrides,
   }
 }
 
-const NO_LIVES = { upcomingLive: null, pastLives: [] }
+const NO_LIVES = { upcomingLive: null, pastLives: null }
 
 describe('toRatingBreakdown', () => {
   it('maps the "1".."5" keys to star buckets', () => {

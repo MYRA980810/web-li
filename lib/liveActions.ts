@@ -5,6 +5,7 @@ import { API, parseProblemDetail, parseProblem, requireToken, getToken, isNextIn
 import { parseChatBans, type ChatBan } from './liveChat/chatBans'
 import { parseIvsChatTokenBody } from './liveChat/chatToken'
 import { CHAT_NETWORK_ERROR } from './liveChat/chatErrors'
+import { parseLivePage, type LivePage } from './livePage'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -667,6 +668,56 @@ export async function getLivesBySeller(status?: LiveResponse['status']): Promise
   return { ok: true, lives: lives as LiveResponse[] }
 }
 
+// ─── getSellerLivesPage ───────────────────────────────────────────────────────
+
+export type GetSellerLivesPageResult =
+  | { ok: true;  page: LivePage }
+  | { ok: false; error: string }
+
+/**
+ * Any seller's lives, paged (`GET /api/lives?sellerId=&status=&page=&size=`,
+ * PR E #53) — used by the buyer seller profile. Requires a session (401 when
+ * anonymous; /buyer/* routes already require one). Server order is fixed:
+ * SCHEDULED soonest first (undated last), ENDED most recent activity first.
+ * Returned regardless of the seller's store state. `size` is capped at 100.
+ */
+export async function getSellerLivesPage(
+  sellerId: string,
+  status: LiveResponse['status'],
+  page = 0,
+  size = 20,
+): Promise<GetSellerLivesPageResult> {
+  const token = await requireToken()
+  const params = new URLSearchParams({
+    sellerId,
+    status,
+    page: String(Math.max(0, Math.floor(page))),
+    size: String(Math.min(100, Math.max(1, Math.floor(size)))),
+  })
+
+  let res: Response
+  try {
+    res = await fetchWithAuth(`${API}/api/lives?${params}`, { method: 'GET', cache: 'no-store' }, token)
+  } catch (err) {
+    if (isNextInternalError(err)) throw err
+    return { ok: false, error: 'No se pudo conectar con el servidor' }
+  }
+
+  if (!res.ok) {
+    const error = await parseProblemDetail(res)
+    return { ok: false, error }
+  }
+
+  let data: unknown
+  try {
+    data = await res.json()
+  } catch {
+    return { ok: false, error: 'Respuesta inválida del servidor' }
+  }
+  const parsed = parseLivePage(data)
+  return parsed ? { ok: true, page: parsed } : { ok: false, error: 'Respuesta inválida del servidor' }
+}
+
 
 // ─── getLiveById ──────────────────────────────────────────────────────────────
 
@@ -743,6 +794,9 @@ export type LiveFeedCardResponse = {
   sellerId: string
   title: string
   sellerName: string | null
+  /** PR E (#53): null when the seller has no photo or its lookup failed.
+   * Realtime feed events do not carry it — see preserveSellerAvatars. */
+  sellerAvatarUrl?: string | null
   thumbnailUrl: string | null
   currentViewers: number
   startedAt: string
@@ -754,6 +808,8 @@ export type LiveUpcomingCardResponse = {
   sellerId: string
   title: string
   sellerName: string | null
+  /** PR E (#53): null when the seller has no photo or its lookup failed. */
+  sellerAvatarUrl?: string | null
   thumbnailUrl: string | null
   scheduledAt: string
   categoryId: string | null

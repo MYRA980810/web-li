@@ -56,7 +56,7 @@ export function UpcomingCard({ item, variant, subscribed, pending, onToggleRemin
       <div className="flex flex-col gap-2 px-1.5 pt-2.5 pb-1.5">
         <span className="font-display font-bold text-[15px] leading-snug text-(--ink-0) line-clamp-2">{item.title}</span>
         <div className="flex items-center gap-2 min-w-0">
-          <StoreAvatar sellerName={item.sellerName} />
+          <StoreAvatar sellerName={item.sellerName} avatarUrl={item.sellerAvatarUrl} />
           <span className="text-[13px] text-(--ink-3) truncate">{sellerLabel(item.sellerName)}</span>
         </div>
       </div>

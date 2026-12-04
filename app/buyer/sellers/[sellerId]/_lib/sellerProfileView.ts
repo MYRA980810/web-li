@@ -1,6 +1,6 @@
 // View types for the buyer-facing seller profile. Filled by sellerProfileMappers.ts
-// from GET /api/sellers/{id}/profile and /reviews; lives stay empty (sections
-// hidden) until the backend exposes lives by seller (PR E).
+// from GET /api/sellers/{id}/profile and /reviews, and by sellerLivesMappers.ts
+// from GET /api/lives?sellerId= (PR E #53).
 
 export type StarRating = 1 | 2 | 3 | 4 | 5
 
@@ -11,10 +11,22 @@ export type SellerPastLiveView = {
   id: string
   title: string
   coverUrl: string | null
-  /** ISO-8601 instant the live started. */
+  /** ISO-8601 instant the live started (endedAt / scheduledAt when it never started). */
   startedAt: string
-  durationMinutes: number
-  viewCount: number
+  /** Real broadcast length; null when unknown (hidden). */
+  durationMinutes: number | null
+  /** Peak concurrent viewers (LiveResponse has no total view count); null hides it. */
+  peakViewers: number | null
+}
+
+/** First page of past lives; the section is hidden when this is null. */
+export type SellerPastLivesView = {
+  /** Most recent first. */
+  items: SellerPastLiveView[]
+  /** All ENDED lives of the seller (page totalElements). */
+  totalCount: number
+  /** 0-based page to request next; null when everything is loaded. */
+  nextPage: number | null
 }
 
 export type SellerUpcomingLiveView = {
@@ -76,8 +88,7 @@ export type BuyerSellerProfileView = {
   follow: SellerFollowView | null
   store: SellerStoreView | null
   upcomingLive: SellerUpcomingLiveView | null
-  /** Most recent first. */
-  pastLives: SellerPastLiveView[]
+  pastLives: SellerPastLivesView | null
   /** Most recent first. */
   reviews: SellerReviewView[]
 }

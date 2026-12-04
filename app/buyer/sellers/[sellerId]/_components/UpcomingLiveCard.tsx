@@ -1,14 +1,13 @@
 import { upcomingDateParts } from '../_lib/sellerProfileFormat'
 import type { SellerUpcomingLiveView } from '../_lib/sellerProfileView'
-import { BellIcon } from './SellerProfileIcons'
 
 export type UpcomingLiveCardProps = {
   live: SellerUpcomingLiveView
-  reminded: boolean
-  onToggleReminder: () => void
 }
 
-export function UpcomingLiveCard({ live, reminded, onToggleReminder }: UpcomingLiveCardProps) {
+// No reminder control here: the seller profile has no reminder wiring yet, so
+// it shows the next live without a fake "notify me" toggle.
+export function UpcomingLiveCard({ live }: UpcomingLiveCardProps) {
   const { day, month, time } = upcomingDateParts(live.scheduledAt)
 
   return (
@@ -24,15 +23,6 @@ export function UpcomingLiveCard({ live, reminded, onToggleReminder }: UpcomingL
         </span>
         <span className="font-display font-bold text-[16px] leading-snug text-(--ink-0) line-clamp-2">{live.title}</span>
       </div>
-      <button
-        type="button"
-        onClick={onToggleReminder}
-        aria-pressed={reminded}
-        aria-label={reminded ? 'Quitar recordatorio' : 'Avisarme cuando empiece'}
-        className={`buyer-lives-bell lg${reminded ? ' active' : ''}`}
-      >
-        <BellIcon size={20} />
-      </button>
     </article>
   )
 }

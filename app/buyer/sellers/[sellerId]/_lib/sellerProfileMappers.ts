@@ -11,7 +11,7 @@ import type {
   BuyerSellerProfileView,
   RatingBreakdown,
   SellerFollowView,
-  SellerPastLiveView,
+  SellerPastLivesView,
   SellerReviewView,
   SellerStoreView,
   SellerUpcomingLiveView,
@@ -112,7 +112,7 @@ export type SellerProfileSources = {
   storeLookup: StoreLookupResult | null
   /** JWT `sub` of the viewer; null when anonymous. */
   viewerId: string | null
-  lives: { upcomingLive: SellerUpcomingLiveView | null; pastLives: SellerPastLiveView[] }
+  lives: { upcomingLive: SellerUpcomingLiveView | null; pastLives: SellerPastLivesView | null }
 }
 
 export function toBuyerSellerProfileView({

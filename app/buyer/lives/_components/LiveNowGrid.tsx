@@ -31,7 +31,7 @@ export function LiveNowGrid({ items, columns }: LiveNowGridProps) {
           <div className="live-grid-card-body gap-2! p-3!">
             <span className="font-display font-bold text-[15px] leading-tight text-white line-clamp-2">{item.title}</span>
             <div className="flex items-center gap-2 min-w-0">
-              <StoreAvatar sellerName={item.sellerName} />
+              <StoreAvatar sellerName={item.sellerName} avatarUrl={item.sellerAvatarUrl} />
               <span className="text-[13px] text-white/75 truncate">{sellerLabel(item.sellerName)}</span>
             </div>
           </div>

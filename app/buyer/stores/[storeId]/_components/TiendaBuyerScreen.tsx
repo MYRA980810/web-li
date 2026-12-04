@@ -60,6 +60,14 @@ function StoreHeader({ store }: { store: BuyerStoreView }) {
         <div className="flex flex-col gap-1 min-w-0 pt-1">
           <span className="font-display font-bold text-[19px] text-(--ink-0) truncate">{store.name}</span>
           {store.description && <span className="text-[12px] text-(--ink-3) line-clamp-2">{store.description}</span>}
+          {store.ownerId && (
+            <Link
+              href={`/buyer/sellers/${encodeURIComponent(store.ownerId)}`}
+              className="self-start text-[12px] font-semibold text-brand-300"
+            >
+              Ver perfil del vendedor →
+            </Link>
+          )}
         </div>
       </div>
 

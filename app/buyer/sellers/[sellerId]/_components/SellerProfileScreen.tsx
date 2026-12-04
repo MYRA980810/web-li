@@ -5,6 +5,7 @@ import { ReviewsSection } from './ReviewsSection'
 import { SellerHero } from './SellerHero'
 import { SellerProfileActions } from './SellerProfileActions'
 import { SellerStoreLink } from './SellerStoreLink'
+import { UpcomingLiveCard } from './UpcomingLiveCard'
 
 export type SellerProfileScreenProps = {
   seller: BuyerSellerProfileView
@@ -30,13 +31,13 @@ export function SellerProfileScreen({ seller, now }: SellerProfileScreenProps) {
                 followersCount: seller.followersCount,
               }}
               follow={seller.follow}
-              upcomingLive={seller.upcomingLive}
             />
+            {seller.upcomingLive && <UpcomingLiveCard live={seller.upcomingLive} />}
             {seller.store && <SellerStoreLink store={seller.store} />}
           </div>
 
           <div className="reveal d2">
-            <PastLivesSection sellerName={seller.name} livesCount={seller.livesCount} lives={seller.pastLives} />
+            <PastLivesSection key={seller.id} sellerId={seller.id} sellerName={seller.name} pastLives={seller.pastLives} />
           </div>
 
           <div className="reveal d3">

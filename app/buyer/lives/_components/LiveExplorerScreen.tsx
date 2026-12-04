@@ -17,6 +17,7 @@ import {
 } from '@/lib/liveActions'
 import { LiveCategoryProvider } from '../_lib/LiveCategoryContext'
 import { searchLives } from '../_lib/livesView'
+import { preserveSellerAvatars } from '../_lib/sellerAvatars'
 import { LiveCategoriesSheet } from './LiveCategoriesSheet'
 import { LiveCategoryBar } from './LiveCategoryBar'
 import { LiveModeToggle, type LiveViewMode } from './LiveModeToggle'
@@ -196,14 +197,15 @@ export function LiveExplorerScreen({
   // A fresh page 0 is the source of truth: replacing (not merging) drops cards
   // whose live-ended event was missed, e.g. during an RTM reconnect. Pagination
   // restarts at page 0. Items from another category are dropped defensively
-  // (the backend already filters).
+  // (the backend already filters). A card refreshed without an avatar keeps the
+  // one already known for its seller.
   const replaceActiveFeed = useCallback((fresh: PageResponse<LiveFeedCardResponse>, forCategoryId: string) => {
     activeResetRef.current++
-    setActiveItems(
+    const items =
       forCategoryId === ALL_LIVE_CATEGORY.id
         ? fresh.content
-        : fresh.content.filter((i) => i.categoryId === forCategoryId),
-    )
+        : fresh.content.filter((i) => i.categoryId === forCategoryId)
+    setActiveItems((prev) => preserveSellerAvatars(prev, items))
     setActiveTotal(fresh.totalElements)
     setActivePage(fresh.number)
     setActiveHasMore(!fresh.last)

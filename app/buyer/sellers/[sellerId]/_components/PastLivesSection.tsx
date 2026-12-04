@@ -40,10 +40,17 @@ export function PastLivesSection({ sellerId, sellerName, pastLives }: PastLivesS
     loadingRef.current = true
     setLoadingMore(true)
     setLoadError(false)
-    const result = await getSellerLivesPage(sellerId, 'ENDED', nextPage, PAST_LIVES_PAGE_SIZE)
-    loadingRef.current = false
-    setLoadingMore(false)
-    if (!result.ok) {
+    let result: Awaited<ReturnType<typeof getSellerLivesPage>> | null = null
+    try {
+      result = await getSellerLivesPage(sellerId, 'ENDED', nextPage, PAST_LIVES_PAGE_SIZE)
+    } catch {
+      // The server action call itself can reject (network drop, deploy skew):
+      // fall through to the retry UI instead of leaving the button stuck.
+    } finally {
+      loadingRef.current = false
+      setLoadingMore(false)
+    }
+    if (!result?.ok) {
       setLoadError(true)
       return
     }

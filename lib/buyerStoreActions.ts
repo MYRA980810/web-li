@@ -35,6 +35,8 @@ export type StoreCardResponse = {
   openForSales: boolean
   /** PR D (#52): true when the seller paused the store (visible, no purchases). */
   temporarilyClosed: boolean
+  /** PR E (#53): user UUID of the seller who owns the store (seller profile id). */
+  ownerId: string
 }
 
 export type StoreReviewResponse = {

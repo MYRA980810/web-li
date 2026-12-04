@@ -100,6 +100,8 @@ export type BuyerStoreView = {
   rankingPosition: number | null
   followerCount: number
   liveNow: boolean
+  /** Seller user id for /buyer/sellers/{ownerId}; null when the payload lacks it. */
+  ownerId: string | null
 }
 
 export type BuyerProductCardView = {

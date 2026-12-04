@@ -115,7 +115,13 @@ export function formatStarLabel(rating: number): string {
   return `${snapToHalfStar(rating)} de 5 estrellas`
 }
 
-/** 600 → "600 vistas", 1 → "1 vista" */
-export function formatViewCount(count: number): string {
-  return count === 1 ? '1 vista' : `${count.toLocaleString('es-MX')} vistas`
+/** 600 → "600 espectadores", 1 → "1 espectador" */
+export function formatPeakViewers(count: number): string {
+  return count === 1 ? '1 espectador' : `${count.toLocaleString('es-MX')} espectadores`
+}
+
+/** "24 nov · 120 espectadores", or just "24 nov" when the viewers are unknown. */
+export function formatPastLiveMeta(live: { startedAt: string; peakViewers: number | null }): string {
+  const date = formatShortDate(live.startedAt)
+  return live.peakViewers === null ? date : `${date} · ${formatPeakViewers(live.peakViewers)}`
 }

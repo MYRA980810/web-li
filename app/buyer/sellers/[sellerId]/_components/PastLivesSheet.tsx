@@ -4,14 +4,19 @@ import { useMemo } from 'react'
 import Image from 'next/image'
 import { fallbackGradient } from '@/lib/visualFallbacks'
 import { groupLivesByMonth } from '../_lib/groupLivesByMonth'
-import { formatDuration, formatShortDate, formatViewCount } from '../_lib/sellerProfileFormat'
+import { formatDuration, formatPastLiveMeta } from '../_lib/sellerProfileFormat'
 import type { SellerPastLiveView } from '../_lib/sellerProfileView'
 import { SellerSheet } from './SellerSheet'
 
 export type PastLivesSheetProps = {
   sellerName: string
   livesCount: number
+  /** Loaded so far, most recent first. */
   lives: SellerPastLiveView[]
+  hasMore: boolean
+  loadingMore: boolean
+  loadError: boolean
+  onLoadMore: () => void
   onClose: () => void
 }
 
@@ -23,16 +28,26 @@ function PastLiveRow({ live }: { live: SellerPastLiveView }) {
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className="font-display font-bold text-[14px] text-(--ink-0) truncate">{live.title}</p>
-        <p className="text-[12px] text-(--ink-3)">
-          {formatShortDate(live.startedAt)} · {formatViewCount(live.viewCount)}
-        </p>
+        <p className="text-[12px] text-(--ink-3)">{formatPastLiveMeta(live)}</p>
       </div>
-      <span className="shrink-0 font-mono text-[12px] text-(--ink-3)">{formatDuration(live.durationMinutes)}</span>
+      {live.durationMinutes !== null && (
+        <span className="shrink-0 font-mono text-[12px] text-(--ink-3)">{formatDuration(live.durationMinutes)}</span>
+      )}
     </li>
   )
 }
 
-export function PastLivesSheet({ sellerName, livesCount, lives, onClose }: PastLivesSheetProps) {
+export function PastLivesSheet({
+  sellerName,
+  livesCount,
+  lives,
+  hasMore,
+  loadingMore,
+  loadError,
+  onLoadMore,
+  onClose,
+}: PastLivesSheetProps) {
+  // Month counts cover the loaded lives; the title carries the full total.
   const groups = useMemo(() => groupLivesByMonth(lives), [lives])
 
   return (
@@ -50,6 +65,17 @@ export function PastLivesSheet({ sellerName, livesCount, lives, onClose }: PastL
           </ul>
         </section>
       ))}
+
+      {loadError && (
+        <p role="alert" className="text-center text-[12px] text-(--ink-3)">
+          No pudimos cargar más lives. Intentá de nuevo.
+        </p>
+      )}
+      {hasMore && (
+        <button type="button" onClick={onLoadMore} disabled={loadingMore} className="buyer-message-btn min-h-12">
+          {loadingMore ? 'Cargando...' : 'Cargar más'}
+        </button>
+      )}
     </SellerSheet>
   )
 }

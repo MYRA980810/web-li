@@ -4,7 +4,8 @@ import {
   formatRelativeDays,
   formatShortDate,
   formatStarLabel,
-  formatViewCount,
+  formatPastLiveMeta,
+  formatPeakViewers,
   starFills,
   upcomingDateParts,
 } from './sellerProfileFormat'
@@ -77,16 +78,21 @@ describe('formatRelativeDays', () => {
   })
 })
 
-describe('formatDuration / formatViewCount', () => {
+describe('formatDuration / formatPeakViewers / formatPastLiveMeta', () => {
   it('formats minutes and hours', () => {
     expect(formatDuration(38)).toBe('38 min')
     expect(formatDuration(60)).toBe('1 h')
     expect(formatDuration(95)).toBe('1 h 35 min')
   })
 
-  it('formats view counts with es-MX grouping', () => {
-    expect(formatViewCount(600)).toBe('600 vistas')
-    expect(formatViewCount(1)).toBe('1 vista')
-    expect(formatViewCount(12400)).toBe('12,400 vistas')
+  it('formats peak viewer counts with es-MX grouping', () => {
+    expect(formatPeakViewers(600)).toBe('600 espectadores')
+    expect(formatPeakViewers(1)).toBe('1 espectador')
+    expect(formatPeakViewers(12400)).toBe('12,400 espectadores')
+  })
+
+  it('joins the date with the viewers only when they are known', () => {
+    expect(formatPastLiveMeta({ startedAt: '2026-11-24T20:00:00Z', peakViewers: 120 })).toBe('24 nov · 120 espectadores')
+    expect(formatPastLiveMeta({ startedAt: '2026-11-24T20:00:00Z', peakViewers: null })).toBe('24 nov')
   })
 })

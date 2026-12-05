@@ -41,6 +41,12 @@ export function toBuyerProductCardView(product: ProductView, storeName: string):
     exclusiveToActiveLive: product.exclusiveToActiveLive,
     stockLabel: product.stockLabel,
     imageUrl: getPrimaryImageUrl(product.images),
+    soldCount: product.soldCount,
+    availableQuantity: product.stock.availableQuantity,
+    discountLabel: product.discountLabel,
+    createdAt: product.createdAt,
+    requiresVariantSelection: product.variants.length > 1,
+    quickAddVariantId: product.variants.length === 1 ? product.variants[0]!.id : null,
   }
 }
 

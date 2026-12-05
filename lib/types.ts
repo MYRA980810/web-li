@@ -118,6 +118,15 @@ export type BuyerProductCardView = {
   exclusiveToActiveLive: boolean
   stockLabel: string | null
   imageUrl: string | null
+  /** All-time units sold (backend has no per-period figure yet). */
+  soldCount: number
+  availableQuantity: number
+  discountLabel: string | null
+  createdAt: string
+  /** True when the buyer must pick a variant on the product page before adding to cart. */
+  requiresVariantSelection: boolean
+  /** Variant to send on quick add: the only variant, or null for a product without variants. */
+  quickAddVariantId: string | null
 }
 
 export type BuyerProductColorOption = {

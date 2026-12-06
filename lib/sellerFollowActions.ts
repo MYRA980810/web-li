@@ -1,6 +1,7 @@
 'use server'
 
 import { API, parseProblem, getToken, isNextInternalError, fetchWithAuth } from './fetchWithAuth'
+import { isSessionRetryError, sessionRetryResult, type SessionRetryResult } from './auth/sessionRetry'
 import { parseFollowerCount, parseFollowing, sellerFollowErrorMessage } from './sellerFollow'
 
 const NETWORK_ERROR = 'No se pudo conectar con el servidor'
@@ -9,7 +10,7 @@ const sellerPath = (sellerId: string) => `${API}/api/sellers/${encodeURIComponen
 
 // ─── Follow / unfollow (BUYER) ────────────────────────────────────────────────
 
-export type FollowSellerResult = { ok: true } | { ok: false; error: string; code: string | null }
+export type FollowSellerResult = { ok: true } | { ok: false; error: string; code: string | null } | SessionRetryResult
 
 /** `POST|DELETE /api/sellers/{sellerId}/follow`: 204, idempotent. */
 async function sendFollowRequest(sellerId: string, method: 'POST' | 'DELETE'): Promise<FollowSellerResult> {
@@ -21,6 +22,7 @@ async function sendFollowRequest(sellerId: string, method: 'POST' | 'DELETE'): P
     res = await fetchWithAuth(`${sellerPath(sellerId)}/follow`, { method }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: NETWORK_ERROR, code: null }
   }
 

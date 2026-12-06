@@ -1,6 +1,7 @@
 'use server'
 
 import { API, parseProblem, requireToken, isNextInternalError, fetchWithAuth } from './fetchWithAuth'
+import { isSessionRetryError, sessionRetryResult, type SessionRetryResult } from './auth/sessionRetry'
 import {
   buildOrderListQuery,
   orderListErrorMessage,
@@ -13,6 +14,7 @@ import {
 export type OrderListResult =
   | { ok: true; page: Page<OrderListItem> }
   | { ok: false; error: string; code: string | null }
+  | SessionRetryResult
 
 async function fetchOrderList(path: string, query: string): Promise<OrderListResult> {
   const token = await requireToken()
@@ -22,6 +24,7 @@ async function fetchOrderList(path: string, query: string): Promise<OrderListRes
     res = await fetchWithAuth(`${API}${path}?${query}`, { method: 'GET', cache: 'no-store' }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor', code: null }
   }
 

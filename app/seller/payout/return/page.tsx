@@ -1,7 +1,11 @@
 import { redirect } from 'next/navigation'
-import { getPayoutStatus } from '@/lib/profileActions'
+import { getPayoutStatus, type GetPayoutStatusResult } from '@/lib/profileActions'
 
 const RETRY_DELAYS_MS = [500, 1000, 2000]
+
+function isConnected(result: GetPayoutStatusResult): boolean {
+  return result.ok && !!result.status?.payoutsEnabled && !!result.status?.detailsSubmitted
+}
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -9,15 +13,13 @@ function sleep(ms: number) {
 
 export default async function PayoutReturnPage() {
   for (const delay of RETRY_DELAYS_MS) {
-    const status = await getPayoutStatus()
-    if (status?.payoutsEnabled && status?.detailsSubmitted) {
+    if (isConnected(await getPayoutStatus())) {
       redirect('/perfil/completar?step=direccion')
     }
     await sleep(delay)
   }
 
-  const status = await getPayoutStatus()
-  if (status?.payoutsEnabled && status?.detailsSubmitted) {
+  if (isConnected(await getPayoutStatus())) {
     redirect('/perfil/completar?step=direccion')
   }
 

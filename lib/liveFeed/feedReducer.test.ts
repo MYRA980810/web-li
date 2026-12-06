@@ -28,6 +28,13 @@ function removed(seq: number, liveId: string, counts: unknown[] = []) {
   return { event: 'live-removed', data: JSON.stringify({ type: 'live-removed', seq, liveId, counts }) }
 }
 
+/** Copy of `obj` without `key` (simulates a field omitted by the backend). */
+function omit<T extends object>(obj: T, key: keyof T): Partial<T> {
+  const copy: Partial<T> = { ...obj }
+  delete copy[key]
+  return copy
+}
+
 function stateAt(version: number, cards: LiveFeedCard[] = []): FeedState {
   return { version, cards: new Map(cards.map((c) => [c.id, c])), counts: [] }
 }
@@ -185,5 +192,94 @@ describe('selectCards', () => {
 
   it('filters by category on the client', () => {
     expect(selectCards(feed, 'cat-a').map((c) => c.id)).toEqual(['old'])
+  })
+})
+
+describe('applyFeedMessage: malformed cards (per-card tolerance)', () => {
+  const raw = (event: string, payload: unknown) => ({ event, data: JSON.stringify(payload) })
+  const counts = [{ categoryId: 'cat-a', count: 3 }]
+
+  it('a snapshot with one invalid card of three keeps the two valid ones and reports the drop', () => {
+    const bad = omit(card('bad'), 'startedAt')
+    const res = applyFeedMessage(EMPTY_FEED, raw('snapshot', { version: 7, cards: [card('a'), bad, card('c')], counts }))
+
+    if (res.kind !== 'snapshot') throw new Error(res.kind)
+    expect([...res.state.cards.keys()]).toEqual(['a', 'c'])
+    expect(res.state.version).toBe(7)
+    expect(res.state.counts).toEqual(counts)
+    expect(res.issue).toEqual({ frame: 'snapshot', dropped: 1, path: 'startedAt' })
+  })
+
+  it('a snapshot with only valid cards reports no issue', () => {
+    const res = applyFeedMessage(EMPTY_FEED, snapshot(3, [card('a')]))
+    if (res.kind !== 'snapshot') throw new Error(res.kind)
+    expect(res.issue).toBeUndefined()
+  })
+
+  it('optional display fields may be omitted or null and are normalized', () => {
+    const lenient = { id: 'a', sellerId: 's1', title: 'Live a', startedAt: '2026-10-07T18:00:00Z', sellerName: null, currentViewers: null }
+    const res = applyFeedMessage(EMPTY_FEED, raw('snapshot', { version: 1, cards: [lenient], counts: [] }))
+
+    if (res.kind !== 'snapshot') throw new Error(res.kind)
+    expect(res.issue).toBeUndefined()
+    expect(res.state.cards.get('a')).toEqual({
+      id: 'a',
+      sellerId: 's1',
+      title: 'Live a',
+      startedAt: '2026-10-07T18:00:00Z',
+      sellerName: null,
+      thumbnailUrl: null,
+      categoryId: null,
+      currentViewers: 0,
+    })
+  })
+
+  it('identity fields stay required', () => {
+    const noId = omit(card('x'), 'id')
+    const noSeller = omit(card('y'), 'sellerId')
+    const res = applyFeedMessage(EMPTY_FEED, raw('snapshot', { version: 1, cards: [noId, noSeller], counts: [] }))
+    if (res.kind !== 'snapshot') throw new Error(res.kind)
+    expect(res.state.cards.size).toBe(0)
+    expect(res.issue).toMatchObject({ frame: 'snapshot', dropped: 2, path: 'id' })
+  })
+
+  it('a snapshot whose envelope is invalid is still a gap, with an issue', () => {
+    const res = applyFeedMessage(EMPTY_FEED, raw('snapshot', { version: 'x', cards: [], counts: [] }))
+    expect(res).toEqual({ kind: 'gap', issue: { frame: 'snapshot', dropped: 0, path: 'version' } })
+    expect(applyFeedMessage(EMPTY_FEED, { event: 'snapshot', data: '{not json' })).toEqual({
+      kind: 'gap',
+      issue: { frame: 'snapshot', dropped: 0, path: '(json)' },
+    })
+  })
+
+  it('live-added with a valid envelope but an invalid card advances the version, applies counts, skips the card', () => {
+    const prev = stateAt(5, [card('a')])
+    const bad = omit(card('b'), 'title')
+    const res = applyFeedMessage(prev, raw('live-added', { type: 'live-added', seq: 6, card: bad, counts }))
+
+    if (res.kind !== 'skipped') throw new Error(res.kind)
+    expect(res.state.version).toBe(6)
+    expect(res.state.counts).toEqual(counts)
+    expect([...res.state.cards.keys()]).toEqual(['a'])
+    expect(res.issue).toEqual({ frame: 'live-added', dropped: 1, path: 'title' })
+    // The next in-order event applies on top: no gap.
+    expect(applyFeedMessage(res.state, added(7, card('c'))).kind).toBe('added')
+  })
+
+  it('live-added with an invalid card still honors duplicate and gap checks', () => {
+    const bad = { id: 'b' }
+    expect(applyFeedMessage(stateAt(6), raw('live-added', { type: 'live-added', seq: 6, card: bad, counts })).kind).toBe(
+      'ignored',
+    )
+    expect(applyFeedMessage(stateAt(5), raw('live-added', { type: 'live-added', seq: 8, card: bad, counts })).kind).toBe(
+      'gap',
+    )
+  })
+
+  it('live-added with an invalid envelope is a gap with an issue', () => {
+    expect(applyFeedMessage(stateAt(5), raw('live-added', { type: 'live-added', card: card('a'), counts }))).toEqual({
+      kind: 'gap',
+      issue: { frame: 'live-added', dropped: 0, path: 'seq' },
+    })
   })
 })

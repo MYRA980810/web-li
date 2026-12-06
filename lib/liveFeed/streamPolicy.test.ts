@@ -191,3 +191,14 @@ describe('planNext', () => {
     expect(planNext({ kind: 'error' }, c({ failures: 20 }), () => 1)).toMatchObject({ delayMs: 30_000 })
   })
 })
+
+describe('planNext: resync streak after a healthy connection', () => {
+  it('a gap after a connection that proved healthy starts the streak over', () => {
+    const counters = { ...INITIAL_COUNTERS, resyncStreak: 5 }
+    expect(planNext({ kind: 'gap' }, counters, half, MIN_HEALTHY_CONNECTION_MS)).toMatchObject({
+      delayMs: 1000,
+      counters: { resyncStreak: 1 },
+    })
+    expect(planNext({ kind: 'resync' }, counters, half, 500)).toMatchObject({ counters: { resyncStreak: 6 } })
+  })
+})

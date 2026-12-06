@@ -29,7 +29,10 @@ export type RetryCounters = {
   failures: number
   /** Consecutive 429s. Reset when a stream opens (a 429 rejects the open itself). */
   rateLimited: number
-  /** Consecutive resync/gap closes without an applied event; bounds snapshot → gap loops. */
+  /**
+   * Consecutive resync/gap closes without an applied event or a healthy
+   * connection; bounds snapshot → gap loops.
+   */
   resyncStreak: number
 }
 
@@ -113,7 +116,11 @@ export function planNext(
 
     case 'resync':
     case 'gap': {
-      const streak = counters.resyncStreak
+      // A connection that stayed open long enough was synchronized (fresh
+      // connections always start with a snapshot): its gap starts over. A
+      // snapshot followed at once by a gap (e.g. during a rebuild) keeps
+      // escalating, so applying a snapshot alone never resets the streak.
+      const streak = healthy ? 0 : counters.resyncStreak
       const retryMs = outcome.kind === 'resync' ? outcome.retryMs : undefined
       // First one: server retry or a short jitter. Repeats without progress
       // (e.g. snapshot → gap during a rebuild) back off like errors.

@@ -50,6 +50,7 @@ export function useLivesFeedStream({ url, ...callbacks }: UseLivesFeedStreamOpti
           setStatus(event.status)
           break
         case 'snapshot':
+        case 'updated':
           cb.onFeed?.(event.feed)
           break
         case 'added':

@@ -15,6 +15,13 @@ function card(id: string): LiveFeedCard {
   }
 }
 
+/** Copy of `obj` without `key` (simulates a field omitted by the backend). */
+function omit<T extends object>(obj: T, key: keyof T): Partial<T> {
+  const copy: Partial<T> = { ...obj }
+  delete copy[key]
+  return copy
+}
+
 const snapshot = (version: number, ids: string[]): SseMessage => ({
   event: 'snapshot',
   data: JSON.stringify({ version, cards: ids.map(card), counts: [] }),
@@ -327,5 +334,103 @@ describe('LiveFeedClient: lifecycle', () => {
     client.start()
     await flush()
     expect(getTicket).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('LiveFeedClient: malformed cards', () => {
+  const SECRET = 'PRIVATE-TITLE-do-not-log'
+  const badSnapshot = (version: number): SseMessage => {
+    const bad = omit({ ...card('bad'), title: SECRET }, 'startedAt')
+    return { event: 'snapshot', data: JSON.stringify({ version, cards: [card('a'), bad], counts: [] }) }
+  }
+
+  it('a snapshot with an invalid card opens the feed with the valid cards and does not reconnect', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { client, getTicket } = setup([
+      (p) => {
+        p.onOpen()
+        p.onMessage(badSnapshot(10))
+        return hang(p)
+      },
+    ])
+    client.start()
+    await flush()
+
+    expect(client.getStatus()).toBe('open')
+    expect([...client.getFeed().cards.keys()]).toEqual(['a'])
+    expect(getTicket).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledTimes(1)
+    client.stop()
+    warn.mockRestore()
+  })
+
+  it('live-added with an invalid card advances the version without a gap and publishes the new counts', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const badAdded: SseMessage = {
+      event: 'live-added',
+      data: JSON.stringify({ type: 'live-added', seq: 11, card: { id: 'x' }, counts: [{ categoryId: 'c', count: 1 }] }),
+    }
+    const { client, getTicket, events } = setup([
+      (p) => {
+        p.onOpen()
+        p.onMessage(snapshot(10, ['a']))
+        p.onMessage(badAdded)
+        p.onMessage(added(12, 'b'))
+        return hang(p)
+      },
+    ])
+    client.start()
+    await flush()
+
+    expect(getTicket).toHaveBeenCalledTimes(1)
+    expect(client.getFeed().version).toBe(12)
+    expect([...client.getFeed().cards.keys()]).toEqual(['a', 'b'])
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: 'updated', feed: expect.objectContaining({ version: 11 }) }),
+    )
+    client.stop()
+    warn.mockRestore()
+  })
+
+  it('warns once per distinct issue, with the frame type, drop count and path only', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { client } = setup([
+      script([badSnapshot(10)], { kind: 'closed' }),
+      script([badSnapshot(11)], { kind: 'closed' }),
+      script([{ event: 'snapshot', data: '{not json' }], { kind: 'closed' }),
+      script([{ event: 'snapshot', data: '{not json' }], { kind: 'closed' }),
+    ])
+    client.start()
+    await flush()
+
+    expect(warn).toHaveBeenCalledTimes(2)
+    expect(warn.mock.calls[0][1]).toEqual({ frame: 'snapshot', dropped: 1, path: 'startedAt' })
+    expect(warn.mock.calls[1][1]).toEqual({ frame: 'snapshot', dropped: 0, path: '(json)' })
+    const logged = JSON.stringify(warn.mock.calls)
+    expect(logged).not.toContain(SECRET)
+    expect(logged).not.toContain('tkt-')
+    client.stop()
+    warn.mockRestore()
+  })
+})
+
+describe('LiveFeedClient: resync streak', () => {
+  it('a snapshot that stays synchronized resets the gap streak; an immediate gap keeps escalating', async () => {
+    let t = 0
+    const now = () => t
+    const gapAfter = (lifetimeMs: number): Step => (p) => {
+      p.onOpen()
+      p.onMessage(snapshot(10, ['a']))
+      t += lifetimeMs
+      return p.onMessage(added(15, 'z')) ?? { kind: 'aborted' }
+    }
+    const { client, delays } = setup([gapAfter(0), gapAfter(0), gapAfter(60_000), gapAfter(0)], [], now)
+    client.start()
+    await flush()
+
+    // random 0.5: first gap 0–2 s jitter → 1000; repeats escalate (2^(streak+1) s × 0.5).
+    // The third connection stayed synchronized for 60 s, so its gap starts over.
+    expect(delays.slice(0, 4)).toEqual([1000, 2000, 1000, 2000])
+    client.stop()
   })
 })

@@ -2,7 +2,7 @@
 // §6, §7.2, §15). React-free: the hook only starts/stops it and forwards events.
 // One instance per tab.
 
-import { applyFeedMessage, EMPTY_FEED } from './feedReducer'
+import { applyFeedMessage, EMPTY_FEED, type FeedParseIssue } from './feedReducer'
 import { INITIAL_COUNTERS, planNext, ticketFailureOutcome, type RetryCounters } from './streamPolicy'
 import type { FeedState, FeedStatus, SseMessage, StreamOutcome, StreamTicketResult } from './types'
 
@@ -34,6 +34,8 @@ export type FeedEvent =
   | { type: 'snapshot'; feed: FeedState }
   | { type: 'added'; liveId: string; feed: FeedState }
   | { type: 'removed'; liveId: string; feed: FeedState }
+  /** Version/counts advanced without a card change (an invalid card was skipped). */
+  | { type: 'updated'; feed: FeedState }
   | { type: 'status'; status: FeedStatus }
 
 export type FeedListener = (event: FeedEvent) => void
@@ -61,6 +63,8 @@ export class LiveFeedClient {
   private run: AbortController | null = null
   /** Whether the next attempt may send Last-Event-ID. */
   private resumeNext = false
+  /** Parse issues already logged; one warning per distinct issue per client. */
+  private readonly reportedIssues = new Set<string>()
   private readonly sleep: (ms: number, signal: AbortSignal) => Promise<void>
   private readonly random: () => number
   private readonly now: () => number
@@ -127,6 +131,15 @@ export class LiveFeedClient {
 
   private emit(event: FeedEvent): void {
     for (const listener of this.listeners) listener(event)
+  }
+
+  /** Logs the shape of malformed data (never its contents), once per distinct issue. */
+  private report(issue: FeedParseIssue | undefined): void {
+    if (!issue) return
+    const key = `${issue.frame}|${issue.path}`
+    if (this.reportedIssues.has(key)) return
+    this.reportedIssues.add(key)
+    console.warn('[liveFeed] malformed feed data', { frame: issue.frame, dropped: issue.dropped, path: issue.path })
   }
 
   /** An abort surfaces as `retry`; the loop's own signal check turns it into a stop. */
@@ -198,6 +211,7 @@ export class LiveFeedClient {
   /** Applies one frame. `'progress'` = an in-order event was applied. */
   private apply(msg: SseMessage): StreamOutcome | 'progress' | null {
     const result = applyFeedMessage(this.feed, msg)
+    if ('issue' in result) this.report(result.issue)
     switch (result.kind) {
       case 'ignored':
         return null
@@ -211,6 +225,11 @@ export class LiveFeedClient {
         this.feed = result.state
         this.setStatus('open')
         this.emit({ type: result.kind, liveId: result.liveId, feed: result.state })
+        return 'progress'
+      case 'skipped':
+        this.feed = result.state
+        this.setStatus('open')
+        this.emit({ type: 'updated', feed: result.state })
         return 'progress'
       case 'resync':
         return result.retryMs !== undefined ? { kind: 'resync', retryMs: result.retryMs } : { kind: 'resync' }

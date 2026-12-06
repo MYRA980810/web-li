@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { LoginForm } from './_components/LoginForm'
 import { BrandSidePanel } from '../_components/BrandSidePanel'
+import { loginNoticeFor, postLoginPath } from '@/lib/auth/loginRedirect'
 
 export const metadata: Metadata = {
   title: 'Iniciar sesión — Livento',
@@ -10,9 +11,11 @@ export const metadata: Metadata = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>
+  searchParams: Promise<{ error?: string; reason?: string | string[]; next?: string | string[] }>
 }) {
-  const { error } = await searchParams
+  const { error, reason, next } = await searchParams
+  const notice = loginNoticeFor(reason) ?? undefined
+  const nextPath = postLoginPath(next)
 
   return (
     <>
@@ -20,7 +23,7 @@ export default async function LoginPage({
       <div className="hidden lg:grid lg:grid-cols-2 min-h-screen screen-enter">
         <BrandSidePanel variant="login" />
         <div className="flex flex-col justify-center p-10 overflow-y-auto glass rounded-[32px]">
-          <LoginForm oauthError={error} />
+          <LoginForm oauthError={error} notice={notice} nextPath={nextPath} />
         </div>
       </div>
 
@@ -39,7 +42,7 @@ export default async function LoginPage({
             <span className="font-display text-brand-500 font-bold tracking-[-0.02em]">Livento</span>
             <div className="w-10" />
           </div>
-          <LoginForm oauthError={error} />
+          <LoginForm oauthError={error} notice={notice} nextPath={nextPath} />
         </div>
       </div>
     </>

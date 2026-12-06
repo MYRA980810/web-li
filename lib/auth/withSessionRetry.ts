@@ -12,6 +12,13 @@ export type WithSessionRetryOptions = {
   random?: () => number
 }
 
+/**
+ * For background refreshes (realtime-driven reloads, counts, lookups): a lost
+ * session must not eject the user from the screen. The caller keeps its last
+ * data; the next user-initiated action or navigation handles the session.
+ */
+export const BACKGROUND_SESSION_RETRY: WithSessionRetryOptions = { onSessionLost: () => {} }
+
 // The middleware keeps refresh_token on /login (only an `invalid` refresh may
 // delete it), so the next protected navigation can still recover the session.
 function goToLogin(): void {

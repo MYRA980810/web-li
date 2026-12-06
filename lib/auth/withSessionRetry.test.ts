@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sessionRetryResult } from './sessionRetry'
-import { withSessionRetry } from './withSessionRetry'
+import { BACKGROUND_SESSION_RETRY, withSessionRetry } from './withSessionRetry'
 
 type Result = { ok: true; value: number } | { ok: false; error: string } | ReturnType<typeof sessionRetryResult>
 
@@ -79,5 +79,18 @@ describe('withSessionRetry', () => {
     await promise
 
     expect(assign).toHaveBeenCalledWith('/login?reason=session-retry&next=%2Fbuyer%2Flives%3Fcat%3Da')
+  })
+
+  it('background calls keep the user in place when the session is lost', async () => {
+    const assign = vi.fn()
+    vi.stubGlobal('window', { location: { pathname: '/buyer/lives', search: '', assign } })
+    const fn = vi.fn<() => Promise<Result>>().mockResolvedValue(sessionRetryResult())
+
+    const promise = withSessionRetry(fn, { ...BACKGROUND_SESSION_RETRY, random: () => 0 })
+    await vi.advanceTimersByTimeAsync(5000)
+
+    await expect(promise).resolves.toEqual(sessionRetryResult())
+    expect(fn).toHaveBeenCalledTimes(3)
+    expect(assign).not.toHaveBeenCalled()
   })
 })

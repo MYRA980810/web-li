@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getLiveSubscriptions, subscribeToLive, unsubscribeFromLive } from '@/lib/liveActions'
-import { withSessionRetry } from '@/lib/auth/withSessionRetry'
+import { BACKGROUND_SESSION_RETRY, withSessionRetry } from '@/lib/auth/withSessionRetry'
 
 export type LiveReminders = {
   isSubscribed: (liveId: string) => boolean
@@ -32,7 +32,8 @@ export function useLiveReminders(liveIds: string[]): LiveReminders {
 
     let cancelled = false
     let settled = false
-    withSessionRetry(() => getLiveSubscriptions(missing))
+    // Background lookup: a lost session just means "not subscribed", never a redirect.
+    withSessionRetry(() => getLiveSubscriptions(missing), BACKGROUND_SESSION_RETRY)
       .then((fetched) => {
         settled = true
         if (cancelled || !fetched.ok) return

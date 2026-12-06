@@ -6,7 +6,7 @@ import { BuyerBottomNav } from '@/components/BuyerBottomNav'
 import { useLivesFeedChannel } from '@/hooks/useLivesFeedChannel'
 import { useLiveReminders } from '@/hooks/useLiveReminders'
 import { ALL_LIVE_CATEGORY, type LiveCategory } from '@/lib/liveCategories'
-import { withSessionRetry } from '@/lib/auth/withSessionRetry'
+import { BACKGROUND_SESSION_RETRY, withSessionRetry } from '@/lib/auth/withSessionRetry'
 import {
   getActiveLiveCounts,
   getActiveLives,
@@ -216,7 +216,8 @@ export function LiveExplorerScreen({
   const refreshActiveFeed = useCallback(async () => {
     const gen = activeGenRef.current
     const forCategoryId = categoryIdRef.current
-    const result = await withSessionRetry(() => getActiveLives(0, PAGE_SIZE, forCategoryId))
+    // Realtime-driven: on session loss keep the current feed instead of leaving the page.
+    const result = await withSessionRetry(() => getActiveLives(0, PAGE_SIZE, forCategoryId), BACKGROUND_SESSION_RETRY)
     if (!result.ok || gen !== activeGenRef.current) return
     replaceActiveFeed(result.page, forCategoryId)
   }, [replaceActiveFeed])
@@ -228,7 +229,7 @@ export function LiveExplorerScreen({
     if (countsTimerRef.current) clearTimeout(countsTimerRef.current)
     countsTimerRef.current = setTimeout(async () => {
       countsTimerRef.current = null
-      const result = await withSessionRetry(() => getActiveLiveCounts())
+      const result = await withSessionRetry(() => getActiveLiveCounts(), BACKGROUND_SESSION_RETRY)
       if (result.ok) setCounts(result.counts)
     }, COUNTS_REFRESH_DEBOUNCE_MS)
   }, [])

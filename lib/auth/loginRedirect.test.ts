@@ -18,6 +18,12 @@ describe('postLoginPath', () => {
     expect(postLoginPath('https://evil.com/buyer')).toBe('/')
   })
 
+  it('rejects control characters that URL parsers strip into //evil.com', () => {
+    expect(postLoginPath('/\t/evil.com')).toBe('/')
+    expect(postLoginPath('/\n/evil.com')).toBe('/')
+    expect(postLoginPath(decodeURIComponent('/%09/evil.com'))).toBe('/')
+  })
+
   it('falls back to / when next is missing', () => {
     expect(postLoginPath(undefined)).toBe('/')
     expect(postLoginPath(null)).toBe('/')

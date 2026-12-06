@@ -164,8 +164,28 @@ describe('safeReturnPath', () => {
     ['//evil.test/', null],
     ['/\\evil.test/', null],
     ['buyer', null],
+    ['/foo?x=1#h', '/foo?x=1#h'],
   ])('%s → %s', (raw, expected) => {
     expect(safeReturnPath(raw)).toBe(expected)
+  })
+
+  // URL parsers strip tab/LF/CR, so "/\t/evil.com" would resolve to "//evil.com".
+  it.each([
+    ['/\t/evil.com'],
+    ['/\n/evil.com'],
+    ['/\r//evil.com'],
+    ['/\u0000/evil.com'],
+    ['/buyer\u007F'],
+    ['/a\\evil.com'],
+    ['/a/..\\/\\evil.com'],
+    ['/a/..//evil.com'],
+    ['/./\\evil.com'],
+  ])('rejects %j', (raw) => {
+    expect(safeReturnPath(raw)).toBeNull()
+  })
+
+  it('returns the normalized same-origin path', () => {
+    expect(safeReturnPath('/buyer/./lives/../lives')).toBe('/buyer/lives')
   })
 })
 

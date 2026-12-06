@@ -119,8 +119,27 @@ export function buildReturnPath(url: { pathname: string; search: string }): stri
   return search ? `${url.pathname}?${search}` : url.pathname
 }
 
-/** Accepts only same-origin relative paths; anything else yields null. */
+const RETURN_PATH_BASE = 'http://localhost'
+// URL parsers strip tab/LF/CR and treat `\` as `/`, so either can turn "/x/evil.com" into "//evil.com".
+const UNSAFE_RETURN_PATH_CHARS = /[\u0000-\u001F\u007F\\]/
+
+/**
+ * Accepts only same-origin relative paths and returns them normalized
+ * (pathname + search + hash); anything else yields null.
+ */
 export function safeReturnPath(raw: string | null): string | null {
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\')) return null
-  return raw
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return null
+  if (UNSAFE_RETURN_PATH_CHARS.test(raw)) return null
+
+  let url: URL
+  try {
+    url = new URL(raw, RETURN_PATH_BASE)
+  } catch {
+    return null
+  }
+  if (url.origin !== RETURN_PATH_BASE) return null
+
+  // Dot-segment normalization can still yield "//host" (e.g. "/a/..//evil.com").
+  const path = `${url.pathname}${url.search}${url.hash}`
+  return path.startsWith('//') ? null : path
 }

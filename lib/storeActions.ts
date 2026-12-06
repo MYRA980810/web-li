@@ -3,10 +3,12 @@
 import { revalidatePath } from 'next/cache'
 import { createStoreSchema, type CreateStoreInput, updateStoreSchema, type UpdateStoreInput } from './schemas'
 import { API, parseProblemDetail, requireToken, isNextInternalError, fetchWithAuth } from './fetchWithAuth'
+import { isSessionRetryError, sessionRetryResult, type SessionRetryResult } from './auth/sessionRetry'
 
 export type UploadLogoResult =
   | { ok: true; url: string }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 export async function uploadStoreLogo(formData: FormData): Promise<UploadLogoResult> {
   const token = await requireToken()
@@ -26,6 +28,7 @@ export async function uploadStoreLogo(formData: FormData): Promise<UploadLogoRes
     }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -54,6 +57,7 @@ export type StoreResponse = {
 export type CreateStoreResult =
   | { ok: true; store: StoreResponse }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 export async function createStore(payload: CreateStoreInput): Promise<CreateStoreResult> {
   const parsed = createStoreSchema.safeParse(payload)
@@ -73,6 +77,7 @@ export async function createStore(payload: CreateStoreInput): Promise<CreateStor
     }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -88,6 +93,7 @@ export async function createStore(payload: CreateStoreInput): Promise<CreateStor
 export type UpdateStoreResult =
   | { ok: true; store: StoreResponse }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 export async function updateStore(input: UpdateStoreInput): Promise<UpdateStoreResult> {
   const parsed = updateStoreSchema.safeParse(input)
@@ -107,6 +113,7 @@ export async function updateStore(input: UpdateStoreInput): Promise<UpdateStoreR
     }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -132,6 +139,7 @@ export async function setStoreActive(active: boolean): Promise<{ ok: boolean; er
     }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -160,6 +168,7 @@ export async function closeStoreTemporarily(): Promise<{ ok: boolean; error?: st
     return { ok: true }
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 }
@@ -181,6 +190,7 @@ export async function reopenStore(): Promise<{ ok: boolean; error?: string }> {
     return { ok: true }
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 }

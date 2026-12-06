@@ -8,9 +8,14 @@ import { PasswordField } from '../../_components/PasswordField'
 import { IdentifierField } from '../../_components/IdentifierField'
 import { loginUser } from '@/lib/actions'
 import { loginSchema } from '@/lib/schemas'
+import { LOGIN_NEXT_COOKIE, LOGIN_NEXT_COOKIE_MAX_AGE_S } from '@/lib/auth/loginRedirect'
 
-type Props = {
+export type LoginFormProps = {
   oauthError?: string
+  /** Informational message explaining why the user landed here (e.g. session-retry). */
+  notice?: string
+  /** Validated post-login destination (see postLoginPath). */
+  nextPath?: string
 }
 
 const OAUTH_ERRORS: Record<string, string> = {
@@ -18,12 +23,21 @@ const OAUTH_ERRORS: Record<string, string> = {
   oauth: 'Ocurrió un error al autenticar con Google. Intentá de nuevo.',
 }
 
-export function LoginForm({ oauthError }: Props) {
+// Carries the destination across the Google OAuth round trip; the callback
+// re-validates it. Cleared when there is no destination so a stale one never applies.
+function rememberNextForOAuth(nextPath: string) {
+  document.cookie =
+    nextPath === '/'
+      ? `${LOGIN_NEXT_COOKIE}=; path=/; max-age=0; samesite=lax`
+      : `${LOGIN_NEXT_COOKIE}=${encodeURIComponent(nextPath)}; path=/; max-age=${LOGIN_NEXT_COOKIE_MAX_AGE_S}; samesite=lax`
+}
+
+export function LoginForm({ oauthError, notice, nextPath = '/' }: LoginFormProps) {
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword]     = useState('')
   const [loading, setLoading]       = useState(false)
   const [error, setError]           = useState<string | null>(
-    oauthError ? (OAUTH_ERRORS[oauthError] ?? 'Ocurrió un error al autenticar con Google.') : null
+    oauthError ? (OAUTH_ERRORS[oauthError] ?? 'Ocurrió un error al autenticar con Google.') : (notice ?? null)
   )
   const router = useRouter()
 
@@ -39,7 +53,7 @@ export function LoginForm({ oauthError }: Props) {
     const result = await loginUser(parsed.data)
     setLoading(false)
     if (!result.ok) { setError(result.error); return }
-    router.push('/')
+    router.push(nextPath)
   }
 
   return (
@@ -55,7 +69,10 @@ export function LoginForm({ oauthError }: Props) {
 
       <button
         className="oauth-btn reveal d2"
-        onClick={() => router.push('/google-auth')}
+        onClick={() => {
+          rememberNextForOAuth(nextPath)
+          router.push('/google-auth')
+        }}
       >
         <span
           className="oauth-icon"

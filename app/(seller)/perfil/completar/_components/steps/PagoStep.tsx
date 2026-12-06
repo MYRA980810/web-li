@@ -5,8 +5,10 @@ import {
   getPayoutStatus,
   createPayoutOnboardingLink,
   createEmbeddedOnboardingSession,
+  type GetPayoutStatusResult,
   type PayoutStatus,
 } from '@/lib/profileActions'
+import { loadPayoutStatus } from '../../_lib/loadPayoutStatus'
 import { EmbeddedPayoutOnboarding } from './EmbeddedPayoutOnboarding'
 
 export type PagoStepProps = {
@@ -21,18 +23,33 @@ export function PagoStep({ onNext, retry = false }: PagoStepProps) {
   const [checking, setChecking] = useState(true)
   const [mode, setMode] = useState<Mode>('idle')
   const [error, setError] = useState<string | null>(null)
+  const [checkError, setCheckError] = useState<string | null>(null)
+
+  function applyStatusResult(result: GetPayoutStatusResult) {
+    if (result.ok) {
+      setStatus(result.status)
+      setCheckError(null)
+    } else {
+      setCheckError(result.error)
+    }
+    setChecking(false)
+  }
 
   useEffect(() => {
     let active = true
-    getPayoutStatus().then((result) => {
-      if (!active) return
-      setStatus(result)
-      setChecking(false)
+    loadPayoutStatus(getPayoutStatus).then((result) => {
+      if (active) applyStatusResult(result)
     })
     return () => {
       active = false
     }
   }, [])
+
+  async function recheckStatus() {
+    setChecking(true)
+    setCheckError(null)
+    applyStatusResult(await loadPayoutStatus(getPayoutStatus))
+  }
 
   async function fallbackToLink() {
     setMode('linking')
@@ -68,16 +85,31 @@ export function PagoStep({ onNext, retry = false }: PagoStepProps) {
 
   async function handleExit() {
     setMode('idle')
-    setChecking(true)
-    const result = await getPayoutStatus()
-    setStatus(result)
-    setChecking(false)
+    await recheckStatus()
   }
 
   if (checking) {
     return (
       <div className="flex flex-col items-center gap-3 py-14">
         <span className="text-[13px] text-(--ink-3)">Verificando estado de pagos...</span>
+      </div>
+    )
+  }
+
+  if (checkError) {
+    return (
+      <div className="flex flex-col gap-6">
+        <div className="wizard-step-card">
+          <p className="text-[13px] text-brand-400 leading-relaxed">{checkError}</p>
+        </div>
+
+        <button
+          type="button"
+          onClick={recheckStatus}
+          className="live-launch-btn w-full justify-center text-[14px]"
+        >
+          Reintentar
+        </button>
       </div>
     )
   }

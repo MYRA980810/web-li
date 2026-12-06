@@ -8,6 +8,7 @@ import {
   changePasswordSchema, type ChangePasswordInput,
 } from './schemas'
 import { API, parseProblemDetail, requireToken, isNextInternalError, fetchWithAuth } from './fetchWithAuth'
+import { isSessionRetryError, sessionRetryResult, type SessionRetryResult } from './auth/sessionRetry'
 import { getRefreshToken } from './session'
 import type { VerificationChannel } from './actions'
 import type { SellerAddressView } from './types'
@@ -34,6 +35,7 @@ export async function getCurrentUserProfile(): Promise<UserProfile | null> {
 export type UploadAvatarResult =
   | { ok: true; url: string }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 export async function uploadProfileAvatar(formData: FormData): Promise<UploadAvatarResult> {
   const token = await requireToken()
@@ -53,6 +55,7 @@ export async function uploadProfileAvatar(formData: FormData): Promise<UploadAva
     }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -68,6 +71,7 @@ export async function uploadProfileAvatar(formData: FormData): Promise<UploadAva
 export type UpdateAvatarResult =
   | { ok: true; avatarUrl: string }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 export async function updateAvatar(avatarUrl: string): Promise<UpdateAvatarResult> {
   const token = await requireToken()
@@ -81,6 +85,7 @@ export async function updateAvatar(avatarUrl: string): Promise<UpdateAvatarResul
     }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -96,6 +101,7 @@ export async function updateAvatar(avatarUrl: string): Promise<UpdateAvatarResul
 export type UpdateAliasResult =
   | { ok: true; alias: string }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 export async function updateAlias(alias: string): Promise<UpdateAliasResult> {
   const token = await requireToken()
@@ -109,6 +115,7 @@ export async function updateAlias(alias: string): Promise<UpdateAliasResult> {
     }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -128,16 +135,32 @@ export type PayoutStatus = {
   connected: boolean
 }
 
-export async function getPayoutStatus(): Promise<PayoutStatus | null> {
+/** `status` is null when the backend has no readable status (non-2xx). */
+export type GetPayoutStatusResult =
+  | { ok: true; status: PayoutStatus | null }
+  | { ok: false; error: string }
+  | SessionRetryResult
+
+export async function getPayoutStatus(): Promise<GetPayoutStatusResult> {
   const token = await requireToken()
-  const res = await fetchWithAuth(`${API}/api/seller/payout-account/status`, { headers: {} }, token)
-  if (!res.ok) return null
-  return res.json() as Promise<PayoutStatus>
+
+  let res: Response
+  try {
+    res = await fetchWithAuth(`${API}/api/seller/payout-account/status`, { headers: {} }, token)
+  } catch (err) {
+    if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
+    return { ok: false, error: 'No se pudo conectar con el servidor' }
+  }
+
+  if (!res.ok) return { ok: true, status: null }
+  return { ok: true, status: (await res.json()) as PayoutStatus }
 }
 
 export type CreatePayoutOnboardingLinkResult =
   | { ok: true; url: string }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 export async function createPayoutOnboardingLink(): Promise<CreatePayoutOnboardingLinkResult> {
   const token = await requireToken()
@@ -150,6 +173,7 @@ export async function createPayoutOnboardingLink(): Promise<CreatePayoutOnboardi
     }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -165,6 +189,7 @@ export async function createPayoutOnboardingLink(): Promise<CreatePayoutOnboardi
 export type CreateEmbeddedOnboardingSessionResult =
   | { ok: true; clientSecret: string }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 export async function createEmbeddedOnboardingSession(): Promise<CreateEmbeddedOnboardingSessionResult> {
   const token = await requireToken()
@@ -177,6 +202,7 @@ export async function createEmbeddedOnboardingSession(): Promise<CreateEmbeddedO
     }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -248,6 +274,7 @@ export async function listSellerPayouts(cursor?: string, limit = 10): Promise<Pa
 export type VerifyCurrentPasswordResult =
   | { ok: true; pendingToken: string; channel: VerificationChannel }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 // Step 1 of the authenticated change-password flow: confirms the account's
 // current password and triggers an OTP to the user's registered contact.
@@ -269,6 +296,7 @@ export async function verifyCurrentPassword(currentPassword: string): Promise<Ve
     }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -284,6 +312,7 @@ export async function verifyCurrentPassword(currentPassword: string): Promise<Ve
 export type VerifyChangePasswordOtpResult =
   | { ok: true; changePasswordToken: string }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 // Step 2: verifies the OTP sent by verifyCurrentPassword and issues a
 // short-lived token authorizing the actual password change.
@@ -305,6 +334,7 @@ export async function verifyChangePasswordOtp(pendingToken: string, code: string
     }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -320,6 +350,7 @@ export async function verifyChangePasswordOtp(pendingToken: string, code: string
 export type ChangePasswordResult =
   | { ok: true }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 // Step 3: applies the new password. The backend revokes every other active
 // session's refresh token, so the current refresh_token cookie is forwarded
@@ -351,6 +382,7 @@ export async function changePassword(payload: ChangePasswordInput): Promise<Chan
     }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -377,6 +409,7 @@ export async function getSellerAddresses(): Promise<SellerAddressView[]> {
 export type AddSellerAddressResult =
   | { ok: true }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 export async function addSellerAddress(payload: AddSellerAddressInput): Promise<AddSellerAddressResult> {
   const parsed = addSellerAddressSchema.safeParse(payload)
@@ -396,6 +429,7 @@ export async function addSellerAddress(payload: AddSellerAddressInput): Promise<
     }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -425,6 +459,7 @@ export async function updateSellerAddress(addressId: string, payload: UpdateSell
     }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 

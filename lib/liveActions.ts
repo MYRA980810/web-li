@@ -6,6 +6,7 @@ import { parseChatBans, type ChatBan } from './liveChat/chatBans'
 import { parseIvsChatTokenBody } from './liveChat/chatToken'
 import { CHAT_NETWORK_ERROR } from './liveChat/chatErrors'
 import { parseLivePage, type LivePage } from './livePage'
+import { isSessionRetryError, sessionRetryResult, type SessionRetryResult } from './auth/sessionRetry'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -36,6 +37,7 @@ export type ChatProvider = 'ivs' | 'agora'
 export type CreateLiveResult =
   | { ok: true;  live: LiveResponse }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 export async function createLive(input: CreateLiveInput): Promise<CreateLiveResult> {
   const parsed = createLiveSchema.safeParse(input)
@@ -61,6 +63,7 @@ export async function createLive(input: CreateLiveInput): Promise<CreateLiveResu
     }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -78,6 +81,7 @@ export async function createLive(input: CreateLiveInput): Promise<CreateLiveResu
 export type UploadLiveThumbnailResult =
   | { ok: true;  url: string }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 export async function uploadLiveThumbnail(file: File): Promise<UploadLiveThumbnailResult> {
   const token = await requireToken()
@@ -94,6 +98,7 @@ export async function uploadLiveThumbnail(file: File): Promise<UploadLiveThumbna
     }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo subir la imagen' }
   }
 
@@ -135,6 +140,7 @@ export type LiveProductApiResponse = {
 export type GetLiveProductsResult =
   | { ok: true;  products: LiveProductApiResponse[] }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 export async function getLiveProducts(liveId: string): Promise<GetLiveProductsResult> {
   const token = await requireToken()
@@ -144,6 +150,7 @@ export async function getLiveProducts(liveId: string): Promise<GetLiveProductsRe
     res = await fetchWithAuth(`${API}/api/lives/${liveId}/products`, { method: 'GET' }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -161,6 +168,7 @@ export async function getLiveProducts(liveId: string): Promise<GetLiveProductsRe
 export type AddHotLiveProductResult =
   | { ok: true;  product: LiveProductApiResponse }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 export async function addHotLiveProduct(
   liveId: string,
@@ -191,6 +199,7 @@ export async function addHotLiveProduct(
       }, token)
     } catch (err) {
       if (isNextInternalError(err)) throw err
+      if (isSessionRetryError(err)) return sessionRetryResult()
       return { ok: false, error: 'No se pudo subir la imagen' }
     }
 
@@ -212,6 +221,7 @@ export async function addHotLiveProduct(
     }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -237,6 +247,7 @@ export type AddCatalogLiveProductInput = {
 export type AddCatalogLiveProductResult =
   | { ok: true;  product: LiveProductApiResponse }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 export async function addCatalogLiveProduct(
   liveId: string,
@@ -253,6 +264,7 @@ export async function addCatalogLiveProduct(
     }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -270,6 +282,7 @@ export async function addCatalogLiveProduct(
 export type PinLiveProductResult =
   | { ok: true;  product: LiveProductApiResponse }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 export async function pinLiveProduct(
   liveId: string,
@@ -286,6 +299,7 @@ export async function pinLiveProduct(
     )
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -303,6 +317,7 @@ export async function pinLiveProduct(
 export type ExpirePinLiveProductResult =
   | { ok: true;  product: LiveProductApiResponse }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 export async function expirePinLiveProduct(
   liveId: string,
@@ -319,6 +334,7 @@ export async function expirePinLiveProduct(
     )
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -336,6 +352,7 @@ export async function expirePinLiveProduct(
 export type EndLiveResult =
   | { ok: true;  live: LiveResponse }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 export async function endLive(liveId: string): Promise<EndLiveResult> {
   const token = await requireToken()
@@ -347,6 +364,7 @@ export async function endLive(liveId: string): Promise<EndLiveResult> {
     }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -371,6 +389,7 @@ export type ChatTokenData = {
 export type GetChatTokenResult =
   | { ok: true;  data: ChatTokenData }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 function extractSubFromJwt(jwt: string): string | null {
   try {
@@ -393,6 +412,7 @@ export async function getChatToken(liveId: string): Promise<GetChatTokenResult> 
     res = await fetchWithAuth(`${API}/api/lives/${liveId}/rtm/token`, { method: 'GET' }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: CHAT_NETWORK_ERROR }
   }
 
@@ -458,6 +478,7 @@ export async function getIvsChatToken(liveId: string): Promise<GetIvsChatTokenRe
 export type ChatModerationResult =
   | { ok: true; notice?: string }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 const MAX_BAN_REASON_LENGTH = 256
 const MAX_CHAT_MESSAGE_ID_LENGTH = 128
@@ -475,6 +496,7 @@ async function sendChatModerationRequest(
     res = await fetchWithAuth(url, init, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: CHAT_NETWORK_ERROR }
   }
 
@@ -509,6 +531,7 @@ export async function unbanChatUser(liveId: string, userId: string): Promise<Cha
 export type ListChatBansResult =
   | { ok: true; bans: ChatBan[] }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 /** Active bans of the live's seller, newest first.
  * PENDING backend: until GET ships it answers 404/405, reported as an error. */
@@ -524,6 +547,7 @@ export async function listChatBans(liveId: string): Promise<ListChatBansResult> 
     )
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: CHAT_NETWORK_ERROR }
   }
 
@@ -559,6 +583,7 @@ export type FeedTokenData = {
 export type GetLiveFeedTokenResult =
   | { ok: true;  data: FeedTokenData }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 /** RTM login token for the global "lives-feed" broadcast channel — unlike
  * getChatToken, not tied to a specific live, any authenticated user browsing
@@ -573,6 +598,7 @@ export async function getLiveFeedToken(): Promise<GetLiveFeedTokenResult> {
     res = await fetchWithAuth(`${API}/api/lives/rtm/feed-token`, { method: 'GET' }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -602,6 +628,7 @@ export type ChatHistoryMessage = {
 export type GetChatHistoryResult =
   | { ok: true;  messages: ChatHistoryMessage[] }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 export async function getChatHistory(liveId: string, limit = 50, before?: string): Promise<GetChatHistoryResult> {
   const token = await requireToken()
@@ -618,6 +645,7 @@ export async function getChatHistory(liveId: string, limit = 50, before?: string
     )
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: CHAT_NETWORK_ERROR }
   }
 
@@ -635,6 +663,7 @@ export async function getChatHistory(liveId: string, limit = 50, before?: string
 export type GetLivesBySellerResult =
   | { ok: true;  lives: LiveResponse[] }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 /**
  * Lists the authenticated seller's lives, optionally filtered by status.
@@ -656,6 +685,7 @@ export async function getLivesBySeller(status?: LiveResponse['status']): Promise
     res = await fetchWithAuth(`${API}/api/lives?${params}`, { method: 'GET' }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -673,6 +703,7 @@ export async function getLivesBySeller(status?: LiveResponse['status']): Promise
 export type GetSellerLivesPageResult =
   | { ok: true;  page: LivePage }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 /**
  * Any seller's lives, paged (`GET /api/lives?sellerId=&status=&page=&size=`,
@@ -700,6 +731,7 @@ export async function getSellerLivesPage(
     res = await fetchWithAuth(`${API}/api/lives?${params}`, { method: 'GET', cache: 'no-store' }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -751,6 +783,7 @@ export type LiveBroadcastResponse = {
 export type StartLiveResult =
   | { ok: true;  broadcast: LiveBroadcastResponse }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 export async function startLive(liveId: string, rtcUid: string): Promise<StartLiveResult> {
   const token = await requireToken()
@@ -764,6 +797,7 @@ export async function startLive(liveId: string, rtcUid: string): Promise<StartLi
     }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -825,6 +859,7 @@ function feedParams(page: number, size: number, categoryId?: string): URLSearchP
 export type GetActiveLivesResult =
   | { ok: true;  page: PageResponse<LiveFeedCardResponse> }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 /** Buyer-facing feed of lives currently in progress. */
 export async function getActiveLives(page = 0, size = 20, categoryId?: string): Promise<GetActiveLivesResult> {
@@ -836,6 +871,7 @@ export async function getActiveLives(page = 0, size = 20, categoryId?: string): 
     res = await fetchWithAuth(`${API}/api/lives/active?${params}`, { method: 'GET' }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -851,6 +887,7 @@ export async function getActiveLives(page = 0, size = 20, categoryId?: string): 
 export type GetUpcomingLivesResult =
   | { ok: true;  page: PageResponse<LiveUpcomingCardResponse> }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 /** Buyer-facing feed of scheduled lives. `scheduledAt` is a raw instant — the
  * caller computes the countdown, the backend does not pre-compute one. */
@@ -863,6 +900,7 @@ export async function getUpcomingLives(page = 0, size = 20, categoryId?: string)
     res = await fetchWithAuth(`${API}/api/lives/upcoming?${params}`, { method: 'GET' }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -887,6 +925,7 @@ export type ActiveLiveCounts = {
 export type GetActiveLiveCountsResult =
   | { ok: true;  counts: ActiveLiveCounts }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 type CategoryCountResponse = { categoryId: string; count: number }
 
@@ -905,6 +944,7 @@ export async function getActiveLiveCounts(): Promise<GetActiveLiveCountsResult> 
     ])
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -912,7 +952,7 @@ export async function getActiveLiveCounts(): Promise<GetActiveLiveCountsResult> 
     const error = await parseProblemDetail(countsRes)
     return { ok: false, error }
   }
-  if (!feedResult.ok) return { ok: false, error: feedResult.error }
+  if (!feedResult.ok) return feedResult
 
   let data: unknown
   try {
@@ -937,6 +977,7 @@ export async function getActiveLiveCounts(): Promise<GetActiveLiveCountsResult> 
 export type LiveReminderResult =
   | { ok: true }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 const MAX_SUBSCRIPTION_LOOKUPS = 50
 
@@ -951,6 +992,7 @@ async function sendLiveReminderRequest(liveId: string, method: 'POST' | 'DELETE'
     res = await fetchWithAuth(`${API}/api/lives/${encodeURIComponent(liveId)}/subscribe`, { method }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 
@@ -968,27 +1010,34 @@ export async function unsubscribeFromLive(liveId: string): Promise<LiveReminderR
   return sendLiveReminderRequest(liveId, 'DELETE')
 }
 
-/** Reminder state for a bounded batch of lives. Any failure (401/403 for
- * non-buyers, network, bad payload) resolves to `false` for that id. */
-export async function getLiveSubscriptions(liveIds: string[]): Promise<Record<string, boolean>> {
-  const ids = Array.from(new Set(liveIds)).slice(0, MAX_SUBSCRIPTION_LOOKUPS)
-  const result: Record<string, boolean> = {}
-  const token = await getToken()
-  if (!token || ids.length === 0) return result
+export type GetLiveSubscriptionsResult =
+  | { ok: true; subscriptions: Record<string, boolean> }
+  | SessionRetryResult
 
+/** Reminder state for a bounded batch of lives. Any failure (401/403 for
+ * non-buyers, network, bad payload) resolves to `false` for that id; only a
+ * transient session refresh failure is surfaced, as the retry signal. */
+export async function getLiveSubscriptions(liveIds: string[]): Promise<GetLiveSubscriptionsResult> {
+  const ids = Array.from(new Set(liveIds)).slice(0, MAX_SUBSCRIPTION_LOOKUPS)
+  const subscriptions: Record<string, boolean> = {}
+  const token = await getToken()
+  if (!token || ids.length === 0) return { ok: true, subscriptions }
+
+  let sessionRetry = false
   await Promise.all(
     ids.map(async (liveId) => {
       try {
         const res = await fetchWithAuth(`${API}/api/lives/${encodeURIComponent(liveId)}/subscribed`, { method: 'GET' }, token)
         if (!res.ok) return
         const data = (await res.json()) as { subscribed?: unknown }
-        result[liveId] = data.subscribed === true
+        subscriptions[liveId] = data.subscribed === true
       } catch (err) {
         if (isNextInternalError(err)) throw err
+        if (isSessionRetryError(err)) sessionRetry = true
       }
     }),
   )
-  return result
+  return sessionRetry ? sessionRetryResult() : { ok: true, subscriptions }
 }
 
 // ─── sendLiveHeartbeat ────────────────────────────────────────────────────────
@@ -1064,6 +1113,7 @@ export type LiveOrderResponse = OrderResponse
 export type BuyLiveProductResult =
   | { ok: true;  order: LiveOrderResponse }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 /** BUYER-only. Live products are LIVE_EXCLUSIVE for the regular cart, so a
  * purchase during a live goes through `POST /api/lives/{liveId}/buy`: the
@@ -1083,6 +1133,7 @@ export async function buyLiveProduct(liveId: string, liveProductId: string, quan
     }, token)
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 

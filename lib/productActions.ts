@@ -2,6 +2,7 @@
 
 import { createProductSchema, updateProductSchema } from './schemas'
 import { API, parseProblemDetail, requireToken, isNextInternalError, fetchWithAuth } from './fetchWithAuth'
+import { isSessionRetryError, sessionRetryResult, type SessionRetryResult } from './auth/sessionRetry'
 import type { ProductView, Category } from './types'
 
 // ─── Queries ──────────────────────────────────────────────────────────────────
@@ -78,6 +79,7 @@ type ProductResponse = {
 export type CreateProductResult =
   | { ok: true;  product: ProductResponse }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 export async function createProduct(formData: FormData): Promise<CreateProductResult> {
   const parsed = createProductSchema.safeParse({
@@ -162,6 +164,7 @@ export async function createProduct(formData: FormData): Promise<CreateProductRe
     return { ok: true, product }
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 }
@@ -169,6 +172,7 @@ export async function createProduct(formData: FormData): Promise<CreateProductRe
 export type UpdateProductResult =
   | { ok: true }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 export async function updateProduct(
   productId: string,
@@ -305,11 +309,12 @@ export async function updateProduct(
     return { ok: true }
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 }
 
-export type DeleteProductImageResult = { ok: true } | { ok: false; error: string }
+export type DeleteProductImageResult = { ok: true } | { ok: false; error: string } | SessionRetryResult
 
 export async function deleteProductImage(
   productId: string,
@@ -331,11 +336,12 @@ export async function deleteProductImage(
     return { ok: true }
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 }
 
-export type AddProductImagesBatchResult = { ok: true } | { ok: false; error: string }
+export type AddProductImagesBatchResult = { ok: true } | { ok: false; error: string } | SessionRetryResult
 
 export async function addProductImagesBatch(
   productId: string,
@@ -358,11 +364,12 @@ export async function addProductImagesBatch(
     return { ok: true }
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 }
 
-export type PauseProductResult = { ok: true } | { ok: false; error: string }
+export type PauseProductResult = { ok: true } | { ok: false; error: string } | SessionRetryResult
 
 export async function pauseProduct(productId: string): Promise<PauseProductResult> {
   const token = await requireToken()
@@ -379,11 +386,12 @@ export async function pauseProduct(productId: string): Promise<PauseProductResul
     return { ok: true }
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 }
 
-export type ResumeProductResult = { ok: true } | { ok: false; error: string }
+export type ResumeProductResult = { ok: true } | { ok: false; error: string } | SessionRetryResult
 
 export async function resumeProduct(productId: string): Promise<ResumeProductResult> {
   const token = await requireToken()
@@ -400,6 +408,7 @@ export async function resumeProduct(productId: string): Promise<ResumeProductRes
     return { ok: true }
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 }
@@ -407,6 +416,7 @@ export async function resumeProduct(productId: string): Promise<ResumeProductRes
 export type DeactivateProductResult =
   | { ok: true }
   | { ok: false; error: string }
+  | SessionRetryResult
 
 export async function deactivateProduct(productId: string): Promise<DeactivateProductResult> {
   const token = await requireToken()
@@ -425,6 +435,7 @@ export async function deactivateProduct(productId: string): Promise<DeactivatePr
     return { ok: true }
   } catch (err) {
     if (isNextInternalError(err)) throw err
+    if (isSessionRetryError(err)) return sessionRetryResult()
     return { ok: false, error: 'No se pudo conectar con el servidor' }
   }
 }

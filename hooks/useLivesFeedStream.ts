@@ -44,9 +44,10 @@ export function useLivesFeedStream({ url, ...callbacks }: UseLivesFeedStreamOpti
       const cb = callbacksRef.current
       switch (event.type) {
         case 'status':
+          // 'unauthenticated' is terminal but stays in place, like every
+          // background refresh (BACKGROUND_SESSION_RETRY): the last feed is
+          // kept and the next navigation lets the middleware handle the session.
           setStatus(event.status)
-          // Session is gone: hand over to the login flow (§6.2 step 8).
-          if (event.status === 'unauthenticated') window.location.assign('/login')
           break
         case 'snapshot':
           cb.onFeed?.(event.feed)

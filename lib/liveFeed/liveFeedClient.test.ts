@@ -6,7 +6,6 @@ function card(id: string): LiveFeedCard {
   return {
     id,
     sellerId: 's',
-    storeId: null,
     title: id,
     sellerName: null,
     thumbnailUrl: null,

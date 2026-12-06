@@ -21,7 +21,7 @@ import {
 } from '@/lib/liveActions'
 import { LiveCategoryProvider } from '../_lib/LiveCategoryContext'
 import { searchLives } from '../_lib/livesView'
-import { preserveSellerAvatars } from '../_lib/sellerAvatars'
+import { preserveSellerAvatars } from '@/lib/sellerAvatars'
 import { LiveCategoriesSheet } from './LiveCategoriesSheet'
 import { LiveCategoryBar } from './LiveCategoryBar'
 import { LiveModeToggle, type LiveViewMode } from './LiveModeToggle'

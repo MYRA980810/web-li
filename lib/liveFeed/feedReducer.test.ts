@@ -6,7 +6,6 @@ function card(id: string, over: Partial<LiveFeedCard> = {}): LiveFeedCard {
   return {
     id,
     sellerId: 's1',
-    storeId: null,
     title: `Live ${id}`,
     sellerName: 'Tienda',
     thumbnailUrl: null,
@@ -53,6 +52,30 @@ describe('applyFeedMessage: snapshot', () => {
     expect([...res.state.cards.keys()]).toEqual(['b'])
   })
 
+  it('parses a snapshot whose cards carry no storeId (removed by the backend 2026-11-27)', () => {
+    const res = applyFeedMessage(EMPTY_FEED, snapshot(3, [card('a')]))
+    expect(res.kind).toBe('snapshot')
+    if (res.kind !== 'snapshot') return
+    expect(res.state.cards.get('a')).toEqual(card('a'))
+  })
+
+  it('keeps sellerAvatarUrl through parsing, including null', () => {
+    const res = applyFeedMessage(
+      EMPTY_FEED,
+      snapshot(3, [card('a', { sellerAvatarUrl: 'https://cdn/a.jpg' }), card('b', { sellerId: 's2', sellerAvatarUrl: null })]),
+    )
+    if (res.kind !== 'snapshot') throw new Error(res.kind)
+    expect(res.state.cards.get('a')?.sellerAvatarUrl).toBe('https://cdn/a.jpg')
+    expect(res.state.cards.get('b')?.sellerAvatarUrl).toBeNull()
+  })
+
+  it('a snapshot card without an avatar keeps the one already known for its seller', () => {
+    const prev = stateAt(10, [card('old', { sellerAvatarUrl: 'https://cdn/s1.jpg' })])
+    const res = applyFeedMessage(prev, snapshot(11, [card('a')]))
+    if (res.kind !== 'snapshot') throw new Error(res.kind)
+    expect(res.state.cards.get('a')?.sellerAvatarUrl).toBe('https://cdn/s1.jpg')
+  })
+
   it('a malformed snapshot is a gap (reconnect for a fresh one)', () => {
     expect(applyFeedMessage(EMPTY_FEED, { event: 'snapshot', data: '{not json' }).kind).toBe('gap')
     expect(applyFeedMessage(EMPTY_FEED, { event: 'snapshot', data: '{"version":"x","cards":[]}' }).kind).toBe('gap')
@@ -93,6 +116,21 @@ describe('applyFeedMessage: live-added / live-removed (§5.2)', () => {
     const res = applyFeedMessage(prev, added(6, card('a', { currentViewers: 0, categoryId: 'cat-b' })))
     if (res.kind !== 'added') throw new Error(res.kind)
     expect(res.state.cards.get('a')).toMatchObject({ currentViewers: 37, categoryId: 'cat-b' })
+  })
+
+  it('live-added without an avatar keeps the one already known for its seller', () => {
+    const prev = stateAt(5, [card('a', { sellerAvatarUrl: 'https://cdn/s1.jpg' })])
+    const res = applyFeedMessage(prev, added(6, card('b')))
+    if (res.kind !== 'added') throw new Error(res.kind)
+    expect(res.state.cards.get('b')?.sellerAvatarUrl).toBe('https://cdn/s1.jpg')
+    expect(res.state.cards.get('a')?.sellerAvatarUrl).toBe('https://cdn/s1.jpg')
+  })
+
+  it('live-added with an avatar replaces the known one', () => {
+    const prev = stateAt(5, [card('a', { sellerAvatarUrl: 'https://cdn/old.jpg' })])
+    const res = applyFeedMessage(prev, added(6, card('a', { sellerAvatarUrl: 'https://cdn/new.jpg' })))
+    if (res.kind !== 'added') throw new Error(res.kind)
+    expect(res.state.cards.get('a')?.sellerAvatarUrl).toBe('https://cdn/new.jpg')
   })
 
   it('live-removed deletes the card and replaces counts', () => {

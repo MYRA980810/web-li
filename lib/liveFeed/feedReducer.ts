@@ -1,16 +1,19 @@
 // Pure application of SSE frames to the local feed (handoff §4, §5.2).
 
 import { z } from 'zod'
+import { preserveSellerAvatars } from '@/lib/sellerAvatars'
 import type { FeedState, LiveFeedCard, SseMessage } from './types'
 
 export const EMPTY_FEED: FeedState = { version: null, cards: new Map(), counts: [] }
 
+// Mirrors LiveFeedCardResponse. Zod strips undeclared keys, so every field the
+// UI reads must be listed. `sellerAvatarUrl` is optional: SSE events omit it.
 const cardSchema = z.object({
   id: z.string(),
   sellerId: z.string(),
-  storeId: z.string().nullable(),
   title: z.string(),
   sellerName: z.string().nullable(),
+  sellerAvatarUrl: z.string().nullable().optional(),
   thumbnailUrl: z.string().nullable(),
   currentViewers: z.number(),
   startedAt: z.string(),
@@ -61,9 +64,11 @@ export function applyFeedMessage(state: FeedState, msg: SseMessage): ApplyResult
       if (!s) return { kind: 'gap' }
       // Always a full replacement — including a version lower than ours (e.g.
       // version 0 right after a Redis flush, until the snapshot is rebuilt).
+      // A card without an avatar keeps the one already known for its seller.
+      const cards = preserveSellerAvatars([...state.cards.values()], s.cards)
       return {
         kind: 'snapshot',
-        state: { version: s.version, cards: new Map(s.cards.map((c) => [c.id, c])), counts: s.counts },
+        state: { version: s.version, cards: new Map(cards.map((c) => [c.id, c])), counts: s.counts },
       }
     }
     case 'live-added':
@@ -77,8 +82,10 @@ export function applyFeedMessage(state: FeedState, msg: SseMessage): ApplyResult
       const cards = new Map(state.cards)
       if (e.type === 'live-added') {
         const previous = cards.get(e.card.id)
+        // live-added never carries the avatar; keep the one known for its seller.
+        const [card] = preserveSellerAvatars([...state.cards.values()], [e.card])
         // live-added always carries currentViewers 0; keep the known value.
-        cards.set(e.card.id, previous ? { ...e.card, currentViewers: previous.currentViewers } : e.card)
+        cards.set(card.id, previous ? { ...card, currentViewers: previous.currentViewers } : card)
         return { kind: 'added', liveId: e.card.id, state: { version: e.seq, cards, counts: e.counts } }
       }
       cards.delete(e.liveId)

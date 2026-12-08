@@ -1,21 +1,18 @@
 import { StoresExplorerScreen } from './_components/StoresExplorerScreen'
-import { getStores } from '@/lib/buyerStoreActions'
-import { toBuyerStoreView } from '@/lib/buyerViewMappers'
+import { getSellerDirectory } from '@/lib/sellerDirectoryActions'
+import { hasMoreSellerPages } from '@/lib/sellerDirectory'
 
 export default async function BuyerStoresPage() {
-  const result = await getStores(0, 60)
+  const result = await getSellerDirectory()
 
-  if (!result.ok) console.error('BuyerStoresPage: getStores failed —', result.error)
-
-  const initialStores = result.ok ? result.page.content.map(toBuyerStoreView) : []
-  const initialHasMore = result.ok ? !result.page.last : false
+  if (!result.ok) console.error('BuyerStoresPage: getSellerDirectory failed —', result.error)
 
   return (
     <StoresExplorerScreen
-      initialStores={initialStores}
-      initialPage={0}
-      initialHasMore={initialHasMore}
-      loadError={!result.ok}
+      initialSellers={result.ok ? result.page.content : []}
+      initialTotal={result.ok ? result.page.totalElements : 0}
+      initialHasMore={result.ok ? hasMoreSellerPages(result.page) : false}
+      initialError={result.ok ? null : result.error}
     />
   )
 }

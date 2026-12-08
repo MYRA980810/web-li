@@ -60,17 +60,63 @@ export function appendSellerPage(
   return [...previous, ...next.filter((c) => !seen.has(c.sellerId))]
 }
 
-/** "★ 4.6 · 37 reseñas", or "Sin reseñas" when there is no rating. */
+/** "★ 4.6 · 37 reseñas", or "Sin reseñas" when there is no rating. Tolerates
+ * undefined/non-finite values so one bad card can never crash the list. */
 export function formatSellerRating(card: Pick<SellerDirectoryCard, 'averageRating' | 'reviewCount'>): string {
-  if (card.averageRating === null) return 'Sin reseñas'
-  const reviews = card.reviewCount === 1 ? '1 reseña' : `${card.reviewCount.toLocaleString('es-MX')} reseñas`
-  return `★ ${card.averageRating.toFixed(1)} · ${reviews}`
+  const rating = card.averageRating
+  if (rating == null || !Number.isFinite(rating)) return 'Sin reseñas'
+  const count = Number.isFinite(card.reviewCount) ? card.reviewCount : 0
+  const reviews = count === 1 ? '1 reseña' : `${count.toLocaleString('es-MX')} reseñas`
+  return `★ ${rating.toFixed(1)} · ${reviews}`
 }
 
 /** "1,234 seguidores"; null (hide it) when the count is unknown. */
 export function formatSellerFollowers(count: number | null): string | null {
-  if (count === null) return null
+  if (count == null || !Number.isFinite(count)) return null
   return count === 1 ? '1 seguidor' : `${count.toLocaleString('es-MX')} seguidores`
+}
+
+const DEFAULT_SELLER_DISPLAY_NAME = 'Vendedor'
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function nonEmptyString(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() !== '' ? value : null
+}
+
+function finiteNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+/** Validates one card from the backend. Entries without a usable `sellerId`
+ * (the card key and profile link) are dropped (null); every display field the
+ * card can render without is coerced to its documented "unknown" value, so a
+ * single malformed card never takes down the whole list. */
+export function normalizeSellerDirectoryCard(raw: unknown): SellerDirectoryCard | null {
+  if (!isRecord(raw)) return null
+  const sellerId = nonEmptyString(raw.sellerId)
+  if (!sellerId) return null
+
+  const live = isRecord(raw.live) ? raw.live : null
+  const store = isRecord(raw.store) ? raw.store : null
+  const storeSlug = store ? nonEmptyString(store.slug) : null
+  const storeName = store ? nonEmptyString(store.name) : null
+
+  return {
+    sellerId,
+    displayName: nonEmptyString(raw.displayName) ?? DEFAULT_SELLER_DISPLAY_NAME,
+    avatarUrl: nonEmptyString(raw.avatarUrl),
+    averageRating: finiteNumber(raw.averageRating),
+    reviewCount: finiteNumber(raw.reviewCount) ?? 0,
+    followersCount: finiteNumber(raw.followersCount),
+    live: {
+      isLive: live?.isLive === true,
+      liveId: live ? nonEmptyString(live.liveId) : null,
+    },
+    store: storeSlug && storeName ? { slug: storeSlug, name: storeName } : null,
+  }
 }
 
 export function sellerDirectoryErrorMessage(status: number, message: string): string {

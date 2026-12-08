@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { Ambient } from '@/components/Ambient'
 import { BuyerBottomNav } from '@/components/BuyerBottomNav'
 import { withSessionRetry } from '@/lib/auth/withSessionRetry'
-import { getSellerDirectory } from '@/lib/sellerDirectoryActions'
+import { getSellerDirectory, type GetSellerDirectoryResult } from '@/lib/sellerDirectoryActions'
 import {
   SELLER_SEARCH_MAX_LENGTH,
   appendSellerPage,
@@ -19,6 +19,19 @@ import {
 import { fallbackGradient, storeInitials } from '@/lib/visualFallbacks'
 
 const SEARCH_DEBOUNCE_MS = 350
+const CONNECTION_ERROR = 'No se pudo conectar con el servidor'
+
+/** The server action turns server-side failures into `{ ok: false }`, but the
+ * client-to-server call itself can still reject (offline, dropped connection).
+ * Fold that rejection into the same error result so the UI's error and retry
+ * paths handle it instead of staying stuck in a loading state. */
+async function fetchSellerPage(search: string, page: number): Promise<GetSellerDirectoryResult> {
+  try {
+    return await withSessionRetry(() => getSellerDirectory(search, page))
+  } catch {
+    return { ok: false, error: CONNECTION_ERROR }
+  }
+}
 
 function useSentinel(enabled: boolean, onTrigger: () => void) {
   const ref = useRef<HTMLDivElement>(null)
@@ -115,7 +128,7 @@ export function StoresExplorerScreen({ initialSellers, initialTotal, initialHasM
     setLoadingMore(false)
     setLoadMoreFailed(false)
 
-    const result = await withSessionRetry(() => getSellerDirectory(search, 0))
+    const result = await fetchSellerPage(search, 0)
     if (requestId !== requestIdRef.current) return
 
     if (result.ok) {
@@ -148,7 +161,7 @@ export function StoresExplorerScreen({ initialSellers, initialTotal, initialHasM
     setLoadingMore(true)
     setLoadMoreFailed(false)
 
-    const result = await withSessionRetry(() => getSellerDirectory(searchRef.current, page + 1))
+    const result = await fetchSellerPage(searchRef.current, page + 1)
     if (requestId !== requestIdRef.current) return
 
     if (result.ok) {

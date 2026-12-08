@@ -6,6 +6,7 @@ import {
   formatSellerFollowers,
   formatSellerRating,
   hasMoreSellerPages,
+  normalizeSellerDirectoryCard,
   normalizeSellerSearch,
   sellerDirectoryErrorMessage,
   type SellerDirectoryCard,
@@ -23,6 +24,13 @@ function card(overrides: Partial<SellerDirectoryCard> = {}): SellerDirectoryCard
     store: null,
     ...overrides,
   }
+}
+
+/** Copy of `obj` without `key` (simulates a field omitted by the backend). */
+function omit<T extends object>(obj: T, key: keyof T): Partial<T> {
+  const copy: Partial<T> = { ...obj }
+  delete copy[key]
+  return copy
 }
 
 describe('normalizeSellerSearch', () => {
@@ -97,6 +105,17 @@ describe('formatSellerRating', () => {
   it('shows the no-reviews variant when the rating is null', () => {
     expect(formatSellerRating(card({ averageRating: null, reviewCount: 0 }))).toBe('Sin reseñas')
   })
+
+  it('does not throw when the rating is undefined or not finite', () => {
+    const undef = { averageRating: undefined as unknown as number | null, reviewCount: 3 }
+    expect(formatSellerRating(undef)).toBe('Sin reseñas')
+    expect(formatSellerRating(card({ averageRating: Number.NaN }))).toBe('Sin reseñas')
+  })
+
+  it('treats a missing review count as zero', () => {
+    const noCount = { averageRating: 4.5, reviewCount: undefined as unknown as number }
+    expect(formatSellerRating(noCount)).toBe('★ 4.5 · 0 reseñas')
+  })
 })
 
 describe('formatSellerFollowers', () => {
@@ -115,6 +134,11 @@ describe('formatSellerFollowers', () => {
   it('hides the count when the lookup failed (null), never "0"', () => {
     expect(formatSellerFollowers(null)).toBeNull()
   })
+
+  it('hides the count when it is undefined or not finite instead of throwing', () => {
+    expect(formatSellerFollowers(undefined as unknown as number | null)).toBeNull()
+    expect(formatSellerFollowers(Number.NaN)).toBeNull()
+  })
 })
 
 describe('sellerDirectoryErrorMessage', () => {
@@ -128,5 +152,90 @@ describe('sellerDirectoryErrorMessage', () => {
 
   it('falls back to the backend message', () => {
     expect(sellerDirectoryErrorMessage(500, 'Ocurrió un error inesperado')).toBe('Ocurrió un error inesperado')
+  })
+})
+
+describe('normalizeSellerDirectoryCard', () => {
+  it('keeps a valid card as is', () => {
+    const valid = card({ live: { isLive: true, liveId: 'live-1' }, store: { slug: 'tienda', name: 'Tienda' } })
+    expect(normalizeSellerDirectoryCard(valid)).toEqual(valid)
+  })
+
+  it('drops null, non-object and array entries', () => {
+    expect(normalizeSellerDirectoryCard(null)).toBeNull()
+    expect(normalizeSellerDirectoryCard(undefined)).toBeNull()
+    expect(normalizeSellerDirectoryCard('seller-1')).toBeNull()
+    expect(normalizeSellerDirectoryCard([card()])).toBeNull()
+  })
+
+  it('drops entries without a string sellerId', () => {
+    expect(normalizeSellerDirectoryCard({ displayName: 'X' })).toBeNull()
+    expect(normalizeSellerDirectoryCard({ sellerId: 42, displayName: 'X' })).toBeNull()
+    expect(normalizeSellerDirectoryCard({ sellerId: '', displayName: 'X' })).toBeNull()
+  })
+
+  it('defaults a missing or blank displayName', () => {
+    expect(normalizeSellerDirectoryCard({ sellerId: 's1' })?.displayName).toBe('Vendedor')
+    expect(normalizeSellerDirectoryCard({ sellerId: 's1', displayName: '   ' })?.displayName).toBe('Vendedor')
+  })
+
+  it('defaults a missing live to not live', () => {
+    const rest = omit(card(), 'live')
+    expect(normalizeSellerDirectoryCard(rest)?.live).toEqual({ isLive: false, liveId: null })
+  })
+
+  it('coerces a malformed live object', () => {
+    expect(normalizeSellerDirectoryCard({ ...card(), live: { isLive: 'yes', liveId: 7 } })?.live).toEqual({
+      isLive: false,
+      liveId: null,
+    })
+  })
+
+  it('coerces a missing averageRating to null', () => {
+    const rest = omit(card(), 'averageRating')
+    expect(normalizeSellerDirectoryCard(rest)?.averageRating).toBeNull()
+  })
+
+  it('coerces a string rating to null', () => {
+    expect(normalizeSellerDirectoryCard({ ...card(), averageRating: '4.5' })?.averageRating).toBeNull()
+  })
+
+  it('coerces a missing followersCount to null (hidden, never "0")', () => {
+    const rest = omit(card(), 'followersCount')
+    expect(normalizeSellerDirectoryCard(rest)?.followersCount).toBeNull()
+  })
+
+  it('coerces a missing or invalid reviewCount to 0', () => {
+    const rest = omit(card(), 'reviewCount')
+    expect(normalizeSellerDirectoryCard(rest)?.reviewCount).toBe(0)
+    expect(normalizeSellerDirectoryCard({ ...card(), reviewCount: 'many' })?.reviewCount).toBe(0)
+  })
+
+  it('coerces an invalid avatarUrl to null', () => {
+    expect(normalizeSellerDirectoryCard({ ...card(), avatarUrl: 12 })?.avatarUrl).toBeNull()
+    expect(normalizeSellerDirectoryCard({ ...card(), avatarUrl: '' })?.avatarUrl).toBeNull()
+  })
+
+  it('coerces a missing or incomplete store to null', () => {
+    const rest = omit(card(), 'store')
+    expect(normalizeSellerDirectoryCard(rest)?.store).toBeNull()
+    expect(normalizeSellerDirectoryCard({ ...card(), store: { slug: 'x' } })?.store).toBeNull()
+  })
+
+  it('normalizes a minimal card so the formatters can render it', () => {
+    const normalized = normalizeSellerDirectoryCard({ sellerId: 's1' })
+    expect(normalized).toEqual({
+      sellerId: 's1',
+      displayName: 'Vendedor',
+      avatarUrl: null,
+      averageRating: null,
+      reviewCount: 0,
+      followersCount: null,
+      live: { isLive: false, liveId: null },
+      store: null,
+    })
+    if (!normalized) throw new Error('expected a card')
+    expect(formatSellerRating(normalized)).toBe('Sin reseñas')
+    expect(formatSellerFollowers(normalized.followersCount)).toBeNull()
   })
 })

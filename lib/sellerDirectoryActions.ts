@@ -5,6 +5,8 @@ import { isSessionRetryError, sessionRetryResult, type SessionRetryResult } from
 import {
   SELLER_DIRECTORY_PAGE_SIZE,
   buildSellerDirectoryQuery,
+  normalizeSellerDirectoryCard,
+  type SellerDirectoryCard,
   sellerDirectoryErrorMessage,
   type SellerDirectoryPage,
 } from './sellerDirectory'
@@ -39,9 +41,23 @@ export async function getSellerDirectory(
   }
 
   try {
-    const body = (await res.json()) as SellerDirectoryPage
+    const body = (await res.json()) as Partial<Record<keyof SellerDirectoryPage, unknown>> | null
     if (!Array.isArray(body?.content)) return { ok: false, error: 'Ocurrió un error inesperado' }
-    return { ok: true, page: body }
+    // Per-card tolerance: a malformed entry is dropped, never the whole page.
+    const content = body.content
+      .map(normalizeSellerDirectoryCard)
+      .filter((card): card is SellerDirectoryCard => card !== null)
+    const number = typeof body.number === 'number' ? body.number : 0
+    return {
+      ok: true,
+      page: {
+        content,
+        totalElements: typeof body.totalElements === 'number' ? body.totalElements : content.length,
+        totalPages: typeof body.totalPages === 'number' ? body.totalPages : number + 1,
+        number,
+        size: typeof body.size === 'number' ? body.size : size,
+      },
+    }
   } catch {
     return { ok: false, error: 'Ocurrió un error inesperado' }
   }

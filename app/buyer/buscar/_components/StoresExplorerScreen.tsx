@@ -1,57 +1,36 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
+import Link from 'next/link'
 import { Ambient } from '@/components/Ambient'
 import { BuyerBottomNav } from '@/components/BuyerBottomNav'
-import { getStores } from '@/lib/buyerStoreActions'
-import { toBuyerStoreView } from '@/lib/buyerViewMappers'
-import { fallbackGradient, storeInitials } from '@/lib/visualFallbacks'
-import type { BuyerStoreView } from '@/lib/types'
+import { withSessionRetry } from '@/lib/auth/withSessionRetry'
+import { getSellerDirectory, type GetSellerDirectoryResult } from '@/lib/sellerDirectoryActions'
 import {
-  DEFAULT_STORE_FILTERS,
-  StoreFiltersSheet,
-  type StoreFilters,
-} from './StoreFiltersSheet'
+  SELLER_SEARCH_MAX_LENGTH,
+  appendSellerPage,
+  formatSellerFollowers,
+  formatSellerRating,
+  hasMoreSellerPages,
+  normalizeSellerSearch,
+  type SellerDirectoryCard,
+} from '@/lib/sellerDirectory'
+import { fallbackGradient, storeInitials } from '@/lib/visualFallbacks'
 
-const SORT_LABELS: Record<StoreFilters['sortBy'], string> = {
-  recomendadas: 'RECOMENDADAS',
-  mejor_calificadas: 'MEJOR CALIFICADAS',
-  mas_seguidas: 'MÁS SEGUIDAS',
-  ranking: 'RANKING LIVENTO',
-}
+const SEARCH_DEBOUNCE_MS = 350
+const CONNECTION_ERROR = 'No se pudo conectar con el servidor'
 
-// Backend has no filter/sort query params on GET /api/stores — only
-// pagination. Everything here filters/sorts the accumulated in-memory list.
-function applyFilters(stores: BuyerStoreView[], query: string, filters: StoreFilters): BuyerStoreView[] {
-  const q = query.trim().toLowerCase()
-
-  let result = stores.filter((store) => {
-    if (filters.minRating > 0 && store.rating < filters.minRating) return false
-    if (filters.liveOnly && !store.liveNow) return false
-    if (q && !store.name.toLowerCase().includes(q)) return false
-    return true
-  })
-
-  result = [...result].sort((a, b) => {
-    switch (filters.sortBy) {
-      case 'mejor_calificadas':
-        return b.rating - a.rating
-      case 'mas_seguidas':
-        return b.followerCount - a.followerCount
-      case 'ranking': {
-        if (a.rankingPosition == null && b.rankingPosition == null) return 0
-        if (a.rankingPosition == null) return 1
-        if (b.rankingPosition == null) return -1
-        return a.rankingPosition - b.rankingPosition
-      }
-      default:
-        return 0
-    }
-  })
-
-  return result
+/** The server action turns server-side failures into `{ ok: false }`, but the
+ * client-to-server call itself can still reject (offline, dropped connection).
+ * Fold that rejection into the same error result so the UI's error and retry
+ * paths handle it instead of staying stuck in a loading state. */
+async function fetchSellerPage(search: string, page: number): Promise<GetSellerDirectoryResult> {
+  try {
+    return await withSessionRetry(() => getSellerDirectory(search, page))
+  } catch {
+    return { ok: false, error: CONNECTION_ERROR }
+  }
 }
 
 function useSentinel(enabled: boolean, onTrigger: () => void) {
@@ -74,30 +53,22 @@ function useSentinel(enabled: boolean, onTrigger: () => void) {
   return ref
 }
 
-function StoreCard({ store }: { store: BuyerStoreView }) {
-  const router = useRouter()
+function SellerCard({ seller }: { seller: SellerDirectoryCard }) {
+  const followers = formatSellerFollowers(seller.followersCount)
 
   return (
-    <div
-      className="buyer-store-card"
-      role="button"
-      tabIndex={0}
-      onClick={() => router.push(`/buyer/stores/${store.id}`)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') router.push(`/buyer/stores/${store.id}`)
-      }}
-    >
+    <Link href={`/buyer/sellers/${encodeURIComponent(seller.sellerId)}`} className="buyer-store-card">
       <div className="buyer-store-card-avatar-wrap">
-        {store.logoUrl ? (
+        {seller.avatarUrl ? (
           <div className="buyer-store-avatar">
-            <Image src={store.logoUrl} alt={store.name} fill sizes="64px" className="object-cover" />
+            <Image src={seller.avatarUrl} alt={seller.displayName} fill sizes="64px" className="object-cover" />
           </div>
         ) : (
-          <div className="buyer-store-avatar" style={{ background: fallbackGradient(store.id) }}>
-            {storeInitials(store.name)}
+          <div className="buyer-store-avatar" style={{ background: fallbackGradient(seller.sellerId) }}>
+            {storeInitials(seller.displayName)}
           </div>
         )}
-        {store.liveNow && (
+        {seller.live.isLive && (
           <span className="live-badge buyer-store-card-live">
             <span className="dot" />
             En vivo
@@ -106,138 +77,164 @@ function StoreCard({ store }: { store: BuyerStoreView }) {
       </div>
 
       <div className="flex-1 min-w-0 flex flex-col gap-1">
-        <span className="text-[14px] font-bold text-(--ink-0) truncate">{store.name}</span>
+        <span className="text-[14px] font-bold text-(--ink-0) truncate">{seller.displayName}</span>
         <span className="text-[12px] text-(--ink-2)">
-          ★ {store.rating.toFixed(1)} · {store.followerCount.toLocaleString('es-MX')} seguidores
+          {formatSellerRating(seller)}
+          {followers && ` · ${followers}`}
         </span>
+        {seller.store && <span className="text-[11px] text-(--ink-3) truncate">🏪 {seller.store.name}</span>}
       </div>
 
-      <div className="flex flex-col items-end justify-between self-stretch shrink-0 gap-2">
-        {store.rankingPosition != null && <span className="buyer-ranking-chip">#{store.rankingPosition}</span>}
-        {store.liveNow ? (
-          <span className="live-launch-btn text-[12px] py-2 px-4">Ver live</span>
-        ) : (
-          <span className="seller-ghost-sm text-[12px]">Visitar</span>
-        )}
-      </div>
-    </div>
+      <span className="seller-ghost-sm text-[12px] shrink-0">Ver perfil</span>
+    </Link>
   )
 }
 
-type Props = {
-  initialStores: BuyerStoreView[]
-  initialPage: number
+export type StoresExplorerScreenProps = {
+  initialSellers: SellerDirectoryCard[]
+  initialTotal: number
   initialHasMore: boolean
-  loadError?: boolean
+  initialError: string | null
 }
 
-export function StoresExplorerScreen({ initialStores, initialPage, initialHasMore, loadError }: Props) {
-  const [stores, setStores] = useState(initialStores)
-  const [page, setPage] = useState(initialPage)
-  const [hasMore, setHasMore] = useState(initialHasMore)
-  const [loadingMore, setLoadingMore] = useState(false)
-  const loadingRef = useRef(false)
-
+export function StoresExplorerScreen({ initialSellers, initialTotal, initialHasMore, initialError }: StoresExplorerScreenProps) {
   const [query, setQuery] = useState('')
-  const [filters, setFilters] = useState<StoreFilters>(DEFAULT_STORE_FILTERS)
-  const [sheetOpen, setSheetOpen] = useState(false)
+  const [sellers, setSellers] = useState(initialSellers)
+  const [total, setTotal] = useState(initialTotal)
+  const [page, setPage] = useState(0)
+  const [hasMore, setHasMore] = useState(initialHasMore)
+  const [error, setError] = useState<string | null>(initialError)
+  const [searching, setSearching] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [loadMoreFailed, setLoadMoreFailed] = useState(false)
+  const [activeSearch, setActiveSearch] = useState('')
 
-  const activeToggleCount = (filters.liveOnly ? 1 : 0) + (filters.minRating > 0 ? 1 : 0)
+  // The search the list belongs to; bumping requestId discards in-flight responses.
+  const searchRef = useRef('')
+  const requestIdRef = useRef(0)
+  const loadingMoreRef = useRef(false)
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => () => {
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+  }, [])
+
+  const runSearch = useCallback(async (search: string) => {
+    const requestId = ++requestIdRef.current
+    searchRef.current = search
+    loadingMoreRef.current = false
+    setActiveSearch(search)
+    setSearching(true)
+    setLoadingMore(false)
+    setLoadMoreFailed(false)
+
+    const result = await fetchSellerPage(search, 0)
+    if (requestId !== requestIdRef.current) return
+
+    if (result.ok) {
+      setSellers(result.page.content)
+      setTotal(result.page.totalElements)
+      setPage(result.page.number)
+      setHasMore(hasMoreSellerPages(result.page))
+      setError(null)
+    } else {
+      setSellers([])
+      setTotal(0)
+      setHasMore(false)
+      setError(result.error)
+    }
+    setSearching(false)
+  }, [])
+
+  function handleQueryChange(value: string) {
+    setQuery(value)
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    const search = normalizeSellerSearch(value)
+    if (search === searchRef.current && !error) return
+    debounceRef.current = setTimeout(() => void runSearch(search), SEARCH_DEBOUNCE_MS)
+  }
 
   const loadMore = useCallback(async () => {
-    if (loadingRef.current || !hasMore) return
-    loadingRef.current = true
+    if (loadingMoreRef.current || !hasMore) return
+    const requestId = requestIdRef.current
+    loadingMoreRef.current = true
     setLoadingMore(true)
-    const result = await getStores(page + 1)
+    setLoadMoreFailed(false)
+
+    const result = await fetchSellerPage(searchRef.current, page + 1)
+    if (requestId !== requestIdRef.current) return
+
     if (result.ok) {
-      setStores((prev) => [...prev, ...result.page.content.map(toBuyerStoreView)])
+      setSellers((prev) => appendSellerPage(prev, result.page.content))
+      setTotal(result.page.totalElements)
       setPage(result.page.number)
-      setHasMore(!result.page.last)
+      setHasMore(hasMoreSellerPages(result.page))
     } else {
-      setHasMore(false)
+      setLoadMoreFailed(true)
     }
-    loadingRef.current = false
+    loadingMoreRef.current = false
     setLoadingMore(false)
   }, [hasMore, page])
 
-  const sentinelEnabled = hasMore && !loadingMore
+  const sentinelEnabled = hasMore && !loadingMore && !loadMoreFailed && !searching
   const mobileSentinelRef = useSentinel(sentinelEnabled, loadMore)
   const desktopSentinelRef = useSentinel(sentinelEnabled, loadMore)
 
-  const filteredStores = useMemo(() => applyFilters(stores, query, filters), [stores, query, filters])
-  const liveCount = stores.filter((s) => s.liveNow).length
-  const hasActiveSort = filters.sortBy !== 'recomendadas'
-
-  function countForDraft(draft: StoreFilters) {
-    return applyFilters(stores, query, draft).length
-  }
-
-  function clearAll() {
-    setFilters(DEFAULT_STORE_FILTERS)
-  }
-
   const content = (
     <div className="flex flex-col gap-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="font-display font-extrabold text-[26px] tracking-[-0.02em] text-(--ink-0)">Tiendas</h1>
-          <p className="text-[12px] text-(--ink-3) mt-1">
-            {stores.length} tiendas · {liveCount} transmitiendo ahora
-          </p>
-        </div>
+      <div>
+        <h1 className="font-display font-extrabold text-[26px] tracking-[-0.02em] text-(--ink-0)">Tiendas</h1>
+        <p className="text-[12px] text-(--ink-3) mt-1">{total.toLocaleString('es-MX')} vendedores</p>
       </div>
 
-      <div className="flex items-center gap-2.5">
-        <div className="buyer-search-bar flex-1">
-          <span className="shrink-0">🔍</span>
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar tienda"
-            className="flex-1 bg-transparent outline-none text-[14px] text-(--ink-0) placeholder:text-(--ink-3) min-w-0"
-          />
-        </div>
-        <button className="buyer-icon-btn" style={{ width: 46, height: 46 }} onClick={() => setSheetOpen(true)} aria-label="Filtros">
-          🎚
-          {activeToggleCount > 0 && <span className="buyer-icon-btn-badge">{activeToggleCount}</span>}
-        </button>
+      <div className="buyer-search-bar">
+        <span className="shrink-0">🔍</span>
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => handleQueryChange(e.target.value)}
+          maxLength={SELLER_SEARCH_MAX_LENGTH}
+          placeholder="Buscar vendedor"
+          aria-label="Buscar vendedor"
+          className="flex-1 bg-transparent outline-none text-[14px] text-(--ink-0) placeholder:text-(--ink-3) min-w-0"
+        />
       </div>
 
-      {hasActiveSort && (
-        <div className="flex items-center gap-3">
-          <span className="stock-filter-chip selected !cursor-default">
-            {sortOptionLabel(filters.sortBy)}
-            <button
-              className="ml-1"
-              aria-label="Quitar filtro de orden"
-              onClick={() => setFilters((prev) => ({ ...prev, sortBy: 'recomendadas' }))}
-            >
-              ✕
-            </button>
-          </span>
-          <button className="text-[12px] font-semibold text-(--ink-3) hover:text-(--ink-1) transition-colors" onClick={clearAll}>
-            Limpiar
+      {searching ? (
+        <p className="text-[13px] text-(--ink-3) text-center py-10">Buscando vendedores...</p>
+      ) : error ? (
+        <div className="flex flex-col items-center gap-3 py-10">
+          <p className="text-[13px] text-red-400 text-center">{error}</p>
+          <button className="seller-ghost-sm text-[12px]" onClick={() => void runSearch(normalizeSellerSearch(query))}>
+            Reintentar
           </button>
         </div>
-      )}
-
-      <div className="flex items-center justify-between">
-        <span className="text-[13px] text-(--ink-2)">{filteredStores.length} tiendas</span>
-        <span className="text-[10px] font-bold tracking-[0.12em] text-(--ink-3)">{SORT_LABELS[filters.sortBy]}</span>
-      </div>
-
-      {loadError && stores.length === 0 ? (
-        <p className="text-[13px] text-red-400 text-center py-10">No pudimos cargar las tiendas. Intentá de nuevo más tarde.</p>
-      ) : filteredStores.length === 0 ? (
-        <p className="text-[13px] text-(--ink-3) text-center py-10">No encontramos tiendas para estos filtros.</p>
+      ) : sellers.length === 0 ? (
+        <p className="text-[13px] text-(--ink-3) text-center py-10">
+          {activeSearch ? 'No encontramos vendedores para tu búsqueda.' : 'Todavía no hay vendedores.'}
+        </p>
       ) : (
         <div className="flex flex-col gap-3">
-          {filteredStores.map((store) => (
-            <StoreCard key={store.id} store={store} />
+          {sellers.map((seller) => (
+            <SellerCard key={seller.sellerId} seller={seller} />
           ))}
         </div>
       )}
     </div>
+  )
+
+  const footer = (
+    <>
+      {loadingMore && <p className="text-[12px] text-(--ink-3) text-center py-4">Cargando más...</p>}
+      {loadMoreFailed && (
+        <div className="flex flex-col items-center gap-2 py-4">
+          <p className="text-[12px] text-(--ink-3)">No pudimos cargar más vendedores.</p>
+          <button className="seller-ghost-sm text-[12px]" onClick={() => void loadMore()}>
+            Reintentar
+          </button>
+        </div>
+      )}
+    </>
   )
 
   return (
@@ -249,7 +246,7 @@ export function StoresExplorerScreen({ initialStores, initialPage, initialHasMor
         <div className="px-5 pt-5 pb-2 reveal d1">
           {content}
           <div ref={mobileSentinelRef} className="h-1" />
-          {loadingMore && <p className="text-[12px] text-(--ink-3) text-center py-4">Cargando más...</p>}
+          {footer}
         </div>
         <BuyerBottomNav active="buscar" />
         <div className="h-24" />
@@ -261,31 +258,10 @@ export function StoresExplorerScreen({ initialStores, initialPage, initialHasMor
           <div className="w-full max-w-2xl">
             {content}
             <div ref={desktopSentinelRef} className="h-1" />
-            {loadingMore && <p className="text-[12px] text-(--ink-3) text-center py-4">Cargando más...</p>}
+            {footer}
           </div>
         </div>
       </div>
-
-      <StoreFiltersSheet
-        open={sheetOpen}
-        onClose={() => setSheetOpen(false)}
-        filters={filters}
-        onApply={(next) => {
-          setFilters(next)
-          setSheetOpen(false)
-        }}
-        countForDraft={countForDraft}
-      />
     </>
   )
-}
-
-function sortOptionLabel(sortBy: StoreFilters['sortBy']): string {
-  const labels: Record<StoreFilters['sortBy'], string> = {
-    recomendadas: 'Recomendadas',
-    mejor_calificadas: 'Mejor calificadas',
-    mas_seguidas: 'Más seguidas',
-    ranking: 'Ranking Livento',
-  }
-  return labels[sortBy]
 }
